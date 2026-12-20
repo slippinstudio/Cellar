@@ -16,7 +16,7 @@
 
 Cellar brings Homebrew Formulae and Casks, global npm packages, nvm-managed Node.js versions, and Oh My Zsh configuration together in a single macOS app. See what is installed, update or clean up safely, and configure your environment without memorizing flags or juggling terminals.
 
-**[Download for macOS](https://github.com/SlippinDylan/Cellar/releases)** · [Development Guide](docs/development.md)
+**[Download for macOS](https://github.com/slippinstudio/Cellar/releases)** · [Development Guide](docs/development.md)
 
 > [!NOTE]
 > Cellar is currently in public beta (`v0.1.0-beta`) for **macOS 26 (Tahoe) or later** on **Apple Silicon**. Beta builds include Sparkle updates and Homebrew distribution via the beta cask.
@@ -38,13 +38,13 @@ Requires **macOS 26 (Tahoe) or later** on **Apple Silicon (`arm64`)**. Cellar ma
 ### Homebrew (Beta)
 
 ```bash
-brew tap slippindylan/tap
-brew install --cask slippindylan/tap/cellar@beta
+brew tap slippinstudio/tap
+brew install --cask slippinstudio/tap/cellar@beta
 ```
 
 ### DMG
 
-Download `Cellar-<version>.dmg` from [GitHub Releases](https://github.com/SlippinDylan/Cellar/releases), open the disk image, and drag `Cellar.app` to **Applications**.
+Download `Cellar-<version>.dmg` from [GitHub Releases](https://github.com/slippinstudio/Cellar/releases), open the disk image, and drag `Cellar.app` to **Applications**.
 
 > [!IMPORTANT]
 > Releases are signed with an Apple Development certificate and are not notarized by Apple. If macOS Gatekeeper blocks the first launch, clear the quarantine attribute after moving `Cellar.app` to Applications:
@@ -72,7 +72,7 @@ Download `Cellar-<version>.dmg` from [GitHub Releases](https://github.com/Slippi
 Requires **macOS 26+** and **Xcode 26+**. Debug builds use local ad-hoc signing (`Sign to Run Locally`), so no Apple developer account is needed.
 
 ```bash
-git clone https://github.com/SlippinDylan/Cellar.git
+git clone https://github.com/slippinstudio/Cellar.git
 cd Cellar
 open Cellar.xcodeproj
 ```

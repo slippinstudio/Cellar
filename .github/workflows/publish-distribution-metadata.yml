@@ -21,8 +21,6 @@ on:
         required: true
       SPARKLE_PUBLIC_KEY:
         required: true
-      DISCORD_WEBHOOK_URL:
-        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -65,15 +63,6 @@ jobs:
 
       - name: Record released commit SHA
         run: echo "RELEASE_SHA=$(git -C release-source rev-parse HEAD)" >> "$GITHUB_ENV"
-
-      - name: Report actual stage start
-        continue-on-error: true
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: |
-          if [[ -n "${DISCORD_WEBHOOK_URL:-}" ]]; then
-            node .github/scripts/discord-notify.mjs --stage-start "Publish Distribution Metadata"
-          fi
 
       - name: Read release manifest
         id: manifest
@@ -141,7 +130,7 @@ jobs:
       - name: Checkout current Homebrew tap metadata
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: SlippinDylan/homebrew-tap
+          repository: slippinstudio/homebrew-tap
           ref: main
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: homebrew-tap
@@ -178,11 +167,11 @@ jobs:
           if [[ "$appcast_plan" == 'append' ]]; then
             arguments=(
               --ed-key-file -
-              --download-url-prefix "https://github.com/SlippinDylan/Cellar/releases/download/$TAG/"
+              --download-url-prefix "https://github.com/slippinstudio/Cellar/releases/download/$TAG/"
               --embed-release-notes
               --maximum-deltas 0
               --maximum-versions 3
-              --link 'https://github.com/SlippinDylan/Cellar'
+              --link 'https://github.com/slippinstudio/Cellar'
               -o "$appcast_path"
             )
             if [[ "$CHANNEL" != 'stable' ]]; then
@@ -231,11 +220,11 @@ jobs:
             *) exit 1 ;;
           esac
           ruby -c "$cask"
-          brew tap slippindylan/tap
-          tap_repository="$(brew --repository slippindylan/tap)"
+          brew tap slippinstudio/tap
+          tap_repository="$(brew --repository slippinstudio/tap)"
           cp "$cask" "$tap_repository/Casks/$(basename "$cask")"
-          brew style --cask "slippindylan/tap/$cask_token"
-          brew readall --os all --arch all slippindylan/tap
+          brew style --cask "slippinstudio/tap/$cask_token"
+          brew readall --os all --arch all slippinstudio/tap
           printf '%s' "$SPARKLE_ED_PRIVATE_KEY" \
             | "$RUNNER_TEMP/Sparkle-$SPARKLE_VERSION/bin/sign_update" \
                 --verify --ed-key-file - "$appcast"
@@ -280,7 +269,7 @@ jobs:
           for attempt in {1..60}; do
             if curl --fail --location --silent --show-error \
                 -H 'Cache-Control: no-cache' \
-                "https://slippindylan.github.io/homebrew-tap/cellar/appcast.xml?run=${GITHUB_RUN_ID}&attempt=${attempt}" \
+                "https://slippinstudio.github.io/homebrew-tap/cellar/appcast.xml?run=${GITHUB_RUN_ID}&attempt=${attempt}" \
                 --output "$published_appcast" \
               && xmllint --noout "$published_appcast" \
               && grep -Fq "<sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>" "$published_appcast" \
@@ -291,12 +280,3 @@ jobs:
           done
           echo 'Published appcast did not become available before the release deadline.' >&2
           exit 1
-
-      - name: Report distribution sync success
-        continue-on-error: true
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: |
-          if [[ -n "${DISCORD_WEBHOOK_URL:-}" ]]; then
-            node .github/scripts/discord-notify.mjs --stage-result "Publish Distribution Metadata" success
-          fi

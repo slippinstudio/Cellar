@@ -490,7 +490,7 @@ final class UpdatesTests: XCTestCase {
             homepage: nil,
             installedVersions: ["0.4.0"],
             currentVersion: "0.6.0",
-            tap: "slippindylan/tap",
+            tap: "slippinstudio/tap",
             dependencies: [],
             pinned: false,
             deprecated: false,

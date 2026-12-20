@@ -25,10 +25,10 @@ export function renderCask(versionValue, sha256) {
   version "${version.value}"
   sha256 "${sha256}"
 
-  url "https://github.com/SlippinDylan/Cellar/releases/download/v#{version}/Cellar-#{version}.dmg"
+  url "https://github.com/slippinstudio/Cellar/releases/download/v#{version}/Cellar-#{version}.dmg"
   name "Cellar"
   desc "Native manager for Homebrew, Node, and Zsh development environments"
-  homepage "https://github.com/SlippinDylan/Cellar"
+  homepage "https://github.com/slippinstudio/Cellar"
 
   auto_updates true
   depends_on arch: :arm64
