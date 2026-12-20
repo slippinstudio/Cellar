@@ -16,7 +16,7 @@
 
 Cellar 将 Homebrew Formula 与 Cask、npm 全局包、nvm 管理的 Node.js 版本以及 Oh My Zsh 配置整合到一个原生 Mac 应用中。不用记命令行参数，也不用在不同终端之间来回切换，即可查看已装工具、安全更新并清理冗余缓存。
 
-**[下载 macOS 版本](https://github.com/SlippinDylan/Cellar/releases)** · [开发指南](development.md)
+**[下载 macOS 版本](https://github.com/slippinstudio/Cellar/releases)** · [开发指南](development.md)
 
 > [!NOTE]
 > Cellar 目前处于公开测试阶段（`v0.1.0-beta`），仅支持运行 **macOS 26 (Tahoe) 及以上版本** 的 **Apple Silicon Mac**。测试版支持 Sparkle 应用内更新，并可通过 beta Cask 安装。
@@ -38,13 +38,13 @@ Cellar 原生支持 **8 种界面语言**（英文、简体中文、繁体中文
 ### Homebrew（Beta）
 
 ```bash
-brew tap slippindylan/tap
-brew install --cask slippindylan/tap/cellar@beta
+brew tap slippinstudio/tap
+brew install --cask slippinstudio/tap/cellar@beta
 ```
 
 ### DMG 安装包
 
-从 [GitHub Releases](https://github.com/SlippinDylan/Cellar/releases) 下载 `Cellar-<version>.dmg`，打开镜像后将 `Cellar.app` 拖入 **应用程序（Applications）**。
+从 [GitHub Releases](https://github.com/slippinstudio/Cellar/releases) 下载 `Cellar-<version>.dmg`，打开镜像后将 `Cellar.app` 拖入 **应用程序（Applications）**。
 
 > [!IMPORTANT]
 > 发布包使用 Apple Development 证书签名，尚未经过 Apple 公证（Notarized）。首次打开若被 macOS Gatekeeper 拦截，可在移入应用程序目录后执行以下命令移除隔离属性：
@@ -72,7 +72,7 @@ brew install --cask slippindylan/tap/cellar@beta
 需要 **macOS 26+** 与 **Xcode 26+**。Debug 配置使用本地临时签名（`Sign to Run Locally`），无需登录 Apple 开发者账号。
 
 ```bash
-git clone https://github.com/SlippinDylan/Cellar.git
+git clone https://github.com/slippinstudio/Cellar.git
 cd Cellar
 open Cellar.xcodeproj
 ```

@@ -16,7 +16,7 @@
 
 Cellar vereint Homebrew-Formulae und -Casks, globale npm-Pakete, über nvm verwaltete Node.js-Versionen sowie die Oh-My-Zsh-Konfiguration in einer einzigen macOS-App. Behalte installierte Werkzeuge im Blick, aktualisiere oder bereinige sie sicher und passe deine Umgebung an, ohne CLI-Optionen auswendig zu lernen oder zwischen Terminals zu wechseln.
 
-**[Für macOS laden](https://github.com/SlippinDylan/Cellar/releases)** · [Entwicklerhandbuch](development.md)
+**[Für macOS laden](https://github.com/slippinstudio/Cellar/releases)** · [Entwicklerhandbuch](development.md)
 
 > [!NOTE]
 > Cellar befindet sich derzeit in der öffentlichen Beta (`v0.1.0-beta`) für **macOS 26 (Tahoe) oder neuer** auf **Apple Silicon**. Beta-Builds unterstützen In-App-Updates per Sparkle und die Installation über den Beta-Cask.
@@ -38,13 +38,13 @@ Erfordert **macOS 26 (Tahoe) oder neuer** auf **Apple Silicon (`arm64`)**. Homeb
 ### Homebrew (Beta)
 
 ```bash
-brew tap slippindylan/tap
-brew install --cask slippindylan/tap/cellar@beta
+brew tap slippinstudio/tap
+brew install --cask slippinstudio/tap/cellar@beta
 ```
 
 ### DMG
 
-Lade `Cellar-<version>.dmg` aus den [GitHub Releases](https://github.com/SlippinDylan/Cellar/releases) herunter, öffne das Image und ziehe `Cellar.app` in **Programme (Applications)**.
+Lade `Cellar-<version>.dmg` aus den [GitHub Releases](https://github.com/slippinstudio/Cellar/releases) herunter, öffne das Image und ziehe `Cellar.app` in **Programme (Applications)**.
 
 > [!IMPORTANT]
 > Releases sind mit einem Apple-Development-Zertifikat signiert, aber nicht von Apple notarisiert. Blockiert macOS Gatekeeper den ersten Start, entferne das Quarantäne-Attribut nach dem Kopieren in den Programme-Ordner:
@@ -72,7 +72,7 @@ Lade `Cellar-<version>.dmg` aus den [GitHub Releases](https://github.com/Slippin
 Erfordert **macOS 26+** und **Xcode 26+**. Debug-Builds nutzen lokale Ad-hoc-Signierung (`Sign to Run Locally`); ein Apple-Entwicklerkonto ist nicht nötig.
 
 ```bash
-git clone https://github.com/SlippinDylan/Cellar.git
+git clone https://github.com/slippinstudio/Cellar.git
 cd Cellar
 open Cellar.xcodeproj
 ```

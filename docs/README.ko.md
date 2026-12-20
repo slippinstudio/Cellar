@@ -16,7 +16,7 @@
 
 Cellar는 Homebrew Formula 및 Cask, 전역 npm 패키지, nvm으로 관리되는 Node.js 버전, 그리고 Oh My Zsh 설정을 하나의 macOS 앱으로 통합합니다. 명령줄 플래그를 외우거나 여러 터미널을 오가지 않고도 설치된 도구를 확인하고 안전하게 업데이트하며 불필요한 캐시를 정리할 수 있습니다.
 
-**[macOS용 다운로드](https://github.com/SlippinDylan/Cellar/releases)** · [개발 가이드](development.md)
+**[macOS용 다운로드](https://github.com/slippinstudio/Cellar/releases)** · [개발 가이드](development.md)
 
 > [!NOTE]
 > Cellar는 현재 **Apple Silicon** 및 **macOS 26 (Tahoe) 이상**을 지원하는 공개 베타(`v0.1.0-beta`) 단계입니다. 베타 빌드에는 Sparkle 인앱 업데이트와 beta Cask 배포가 포함되어 있습니다.
@@ -38,13 +38,13 @@ Cellar는 시스템 설정을 기본으로 따르는 **8개 언어**(영어, 중
 ### Homebrew (Beta)
 
 ```bash
-brew tap slippindylan/tap
-brew install --cask slippindylan/tap/cellar@beta
+brew tap slippinstudio/tap
+brew install --cask slippinstudio/tap/cellar@beta
 ```
 
 ### DMG
 
-[GitHub Releases](https://github.com/SlippinDylan/Cellar/releases)에서 `Cellar-<version>.dmg`를 다운로드하여 디스크 이미지를 연 뒤 `Cellar.app`을 **응용 프로그램(Applications)** 폴더로 드래그하세요.
+[GitHub Releases](https://github.com/slippinstudio/Cellar/releases)에서 `Cellar-<version>.dmg`를 다운로드하여 디스크 이미지를 연 뒤 `Cellar.app`을 **응용 프로그램(Applications)** 폴더로 드래그하세요.
 
 > [!IMPORTANT]
 > 릴리스 빌드는 Apple Development 인증서로 서명되었으나 Apple 공증(Notarization)은 받지 않았습니다. 처음 실행 시 macOS Gatekeeper가 차단하는 경우, 응용 프로그램 폴더로 옮긴 후 다음 명령으로 격리 속성을 제거하세요:
@@ -72,7 +72,7 @@ brew install --cask slippindylan/tap/cellar@beta
 **macOS 26 이상**과 **Xcode 26 이상**이 필요합니다. Debug 빌드는 로컬 임시 서명(`Sign to Run Locally`)을 사용하므로 Apple 개발자 계정이 필요하지 않습니다.
 
 ```bash
-git clone https://github.com/SlippinDylan/Cellar.git
+git clone https://github.com/slippinstudio/Cellar.git
 cd Cellar
 open Cellar.xcodeproj
 ```

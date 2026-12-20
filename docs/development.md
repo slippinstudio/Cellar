@@ -193,13 +193,13 @@ Node 快照遵循 `scripts/node-manager/app-bundle-manifest.txt`。Homebrew 快�
 
 CI 先在 Ubuntu 校验 release manifest、版本同步、DMG/Sparkle 脚本和 Node 自动化测试；非纯文档改动、手动运行或开启发布时，再在 `macos-26` 上先运行 PermissionFlow 的隔离 Package 测试（`swift test --package-path Vendor/PermissionFlow --scratch-path build/PermissionFlow-Package-Tests`），随后执行完整 XCTest 与无签名 arm64 Release 构建。
 
-发布由成功的 main CI 触发，只有 `Config/Release/manifest.json` 的 `packagingEnabled` 为 `true` 且版本、构建号、CHANGELOG 和历史顺序合法时才构建。流水线使用 Apple Development 证书签名但不公证，并在构建前确认 Sparkle 公私钥属于同一 Ed25519 keypair。DMG 使用 `dmgbuild==1.6.7` 打包并先上传到 draft GitHub Release，之后的重跑把该 asset 视为不可变输入，不重新打包或覆盖；签名 appcast 和 Homebrew Cask 成功提交到 `SlippinDylan/homebrew-tap`、Cask SHA-256 与 draft DMG 一致、GitHub Pages 已能读到对应版本后，流水线才公开 GitHub Release。元数据或 Pages 验证失败时 Release 保持 draft，不会对外发布指向缺失 feed 的 App。
+发布由成功的 main CI 触发，只有 `Config/Release/manifest.json` 的 `packagingEnabled` 为 `true` 且版本、构建号、CHANGELOG 和历史顺序合法时才构建。流水线使用 Apple Development 证书签名但不公证，并在构建前确认 Sparkle 公私钥属于同一 Ed25519 keypair。DMG 使用 `dmgbuild==1.6.7` 打包并先上传到 draft GitHub Release，之后的重跑把该 asset 视为不可变输入，不重新打包或覆盖；签名 appcast 和 Homebrew Cask 成功提交到 `slippinstudio/homebrew-tap`、Cask SHA-256 与 draft DMG 一致、GitHub Pages 已能读到对应版本后，流水线才公开 GitHub Release。元数据或 Pages 验证失败时 Release 保持 draft，不会对外发布指向缺失 feed 的 App。
 
 需要配置的 GitHub Secrets：`CERTIFICATES_P12`、`CERTIFICATES_PASSWORD`、`SPARKLE_PUBLIC_KEY`、`SPARKLE_ED_PRIVATE_KEY`、`HOMEBREW_TAP_TOKEN`；`DISCORD_WEBHOOK_URL` 可选。`SPARKLE_ED_PRIVATE_KEY` 必须是 Sparkle 2.10 `generate_keys -x` 导出的 canonical base64 32-byte seed，不接受 96-byte legacy 格式。Secrets 值不得写入仓库、日志或 Memory。
 
-Cellar 的独立 Sparkle 密钥备份在 1Password 的「🗃️ 开发」保险库 →「Sparkle · Cellar」→「Sparkle-Cellar」分组，公钥字段为「公钥」，私钥字段为 `SPARKLE_ED_PRIVATE_KEY`。`HOMEBREW_TAP_TOKEN` 使用同保险库「GitHub Token」→「Personal access tokens」→「Homebrew Tap Automation」的共用凭证。上述三个值已配置为 `SlippinDylan/Cellar` 的 repository secrets。恢复配置时从这些条目读取，不重新生成或覆盖现有密钥；已分发 App 的密钥变更需要遵循 Sparkle 的密钥迁移流程。
+Cellar 的独立 Sparkle 密钥备份在 1Password 的「🗃️ 开发」保险库 →「Sparkle · Cellar」→「Sparkle-Cellar」分组，公钥字段为「公钥」，私钥字段为 `SPARKLE_ED_PRIVATE_KEY`。`HOMEBREW_TAP_TOKEN` 使用同保险库「GitHub Token」→「Personal access tokens」→「Homebrew Tap Automation」的共用凭证。上述三个值已配置为 `slippinstudio/Cellar` 的 repository secrets。恢复配置时从这些条目读取，不重新生成或覆盖现有密钥；已分发 App 的密钥变更需要遵循 Sparkle 的密钥迁移流程。
 
-发布流水线将签名更新源写入 `SlippinDylan/homebrew-tap` 的 `docs/cellar/appcast.xml`，由 GitHub Pages 的 `main:/docs` 提供服务；按版本通道生成 `Casks/cellar.rb`、`Casks/cellar@alpha.rb` 或 `Casks/cellar@beta.rb`。首次正式发布前不创建指向未发布 DMG 的 Cask 或 feed；完成凭证配置不会开启 `Config/Release/manifest.json` 的发布开关。
+发布流水线将签名更新源写入 `slippinstudio/homebrew-tap` 的 `docs/cellar/appcast.xml`，由 GitHub Pages 的 `main:/docs` 提供服务；按版本通道生成 `Casks/cellar.rb`、`Casks/cellar@alpha.rb` 或 `Casks/cellar@beta.rb`。首次正式发布前不创建指向未发布 DMG 的 Cask 或 feed；完成凭证配置不会开启 `Config/Release/manifest.json` 的发布开关。
 
 `Publish Distribution Metadata` 同时是 Release 调用的 reusable workflow 和已公开 Release 的人工恢复入口。正常发布失败时优先在原 Release run 重跑失败 job，它会复用同一 draft。如 GitHub Release 已公开但 tap 元数据需要恢复，手动运行该 workflow 并传入已公开 tag；完成后确认 `docs/cellar/appcast.xml` 和对应 channel Cask 的版本、DMG URL 与签名验证均通过。该入口不公开 draft Release。
 
