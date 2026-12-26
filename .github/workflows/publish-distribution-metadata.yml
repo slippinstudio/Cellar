@@ -15,7 +15,7 @@ on:
         required: false
         type: boolean
     secrets:
-      HOMEBREW_TAP_TOKEN:
+      HOMEBREW_TAP_DEPLOY_KEY:
         required: true
       SPARKLE_ED_PRIVATE_KEY:
         required: true
@@ -132,7 +132,7 @@ jobs:
         with:
           repository: slippinstudio/homebrew-tap
           ref: main
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           path: homebrew-tap
           fetch-depth: 0
 
