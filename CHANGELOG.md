@@ -4,6 +4,12 @@ All notable user-facing changes to Cellar are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0-beta.6] - 2026-12-27
+
+### Changed
+
+- Migrated release, update feed, and distribution metadata to the `slippinstudio` organization with freshly signed packages and appcast.
+
 ## [0.1.0-beta.5] - 2026-11-30
 
 ### Added
