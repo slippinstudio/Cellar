@@ -17,6 +17,7 @@
 .cache/
 .engramory-memory/
 tmp/
+ReferenceProjects/
 
 # Xcode and macOS app build artifacts
 DerivedData/
