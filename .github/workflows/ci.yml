@@ -82,9 +82,6 @@ jobs:
           xcodebuild -version
           node --version
 
-      - name: Test PermissionFlow
-        run: swift test --package-path Vendor/PermissionFlow --scratch-path build/PermissionFlow-Package-Tests
-
       - name: Test Cellar
         run: |
           set -o pipefail
@@ -131,6 +128,8 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :SURequireSignedFeed' "$app/Contents/Info.plist")" = 'true'
           test "$(/usr/libexec/PlistBuddy -c 'Print :SUVerifyUpdateBeforeExtraction' "$app/Contents/Info.plist")" = 'true'
           test -d "$app/Contents/Frameworks/Sparkle.framework"
+          cmp -s Resources/GrantKit-LICENSE.txt "$app/Contents/Resources/GrantKit-LICENSE.txt"
+          cmp -s Resources/GrantKit-NOTICE.txt "$app/Contents/Resources/GrantKit-NOTICE.txt"
           managers="$app/Contents/Resources/Managers"
           diff -qr Resources/Managers "$managers"
           test -z "$(find "$managers" \( -name '.runtime' -o -name '*.log' -o -name '*.tmp' -o -name '.DS_Store' \) -print -quit)"

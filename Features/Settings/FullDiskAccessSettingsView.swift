@@ -6,7 +6,6 @@ struct FullDiskAccessSettingsView: View {
     @StateObject private var verification = ProtectedFileAccessVerification()
     @StateObject private var guide = FullDiskAccessGuide()
     @State private var verificationRequestID = UUID()
-    @State private var openFailed = false
 
     var body: some View {
         SettingsSection(
@@ -18,7 +17,7 @@ struct FullDiskAccessSettingsView: View {
                 Spacer(minLength: 0)
                 Button {
                     // Opening the settings pane does not establish whether access has been granted.
-                    openFailed = !guide.open(locale: locale) {
+                    guide.open(locale: locale, checkLiveStatus: !verification.isVerified) {
                         verificationRequestID = UUID()
                     }
                 } label: {
@@ -43,15 +42,27 @@ struct FullDiskAccessSettingsView: View {
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if openFailed {
+            switch guide.failure {
+            case .openSystemSettingsFailed:
                 Label("System Settings could not be opened. Open Privacy & Security > Full Disk Access manually.", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            case .settingsWindowNotDetected:
+                Label("System Settings window could not be detected. Bring System Settings to the front or open Privacy & Security > Full Disk Access manually.", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            case nil:
+                EmptyView()
             }
         }
-        .task(id: verificationRequestID) { await verification.refresh() }
+        .task(id: verificationRequestID) {
+            await verification.refresh()
+            if verification.isVerified {
+                guide.clearFailure()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            guide.close()
+            guide.dismissPanel()
             verificationRequestID = UUID()
         }
         .onDisappear {

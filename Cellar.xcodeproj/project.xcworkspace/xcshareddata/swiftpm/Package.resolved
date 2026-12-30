@@ -1,15 +1,24 @@
 {
-  "originHash": "2db885a7fe076ffcf547b48b1fc2d375a70fc8d73a88c0b2c0b04c9ab71dd327",
-  "pins": [
+  "originHash" : "ff8412ca7efd481207db86d8e268679ea7c5319c7db7829f108c8a4e7dd5a058",
+  "pins" : [
     {
-      "identity": "sparkle",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/sparkle-project/Sparkle",
-      "state": {
-        "revision": "eef1a539a373c1f1a320624b1130fc5de7b2e100",
-        "version": "2.10.0"
+      "identity" : "grantkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/slippinstudio/GrantKit.git",
+      "state" : {
+        "revision" : "436da0ff219ad7b44f421ebf6a56879c10cf9f4f",
+        "version" : "1.0.4"
+      }
+    },
+    {
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "eef1a539a373c1f1a320624b1130fc5de7b2e100",
+        "version" : "2.10.0"
       }
     }
   ],
-  "version": 3
+  "version" : 3
 }

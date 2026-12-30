@@ -57,7 +57,6 @@ struct OnboardingView: View {
     @State private var setupRequest: OnboardingSetupRequest?
     @State private var showsSkipConfirmation = false
     @State private var showsBusyExitAlert = false
-    @State private var fdaOpenFailed = false
     @State private var fdaVerificationRequestID = UUID()
     @State private var reactivationRefreshID: UUID?
 
@@ -156,6 +155,9 @@ struct OnboardingView: View {
         .task(id: fdaVerificationRequestID) {
             guard !AppRuntime.isRunningTests else { return }
             await fdaVerification.refresh()
+            if fdaVerification.isVerified {
+                fdaGuide.clearFailure()
+            }
         }
         .task(id: reactivationRefreshID) {
             guard reactivationRefreshID != nil, isWindowVisible, !AppRuntime.isRunningTests else { return }
@@ -222,7 +224,7 @@ struct OnboardingView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             guard isWindowVisible, !AppRuntime.isRunningTests else { return }
-            fdaGuide.close()
+            fdaGuide.dismissPanel()
             fdaVerificationRequestID = UUID()
             if step == .coreTools || step == .environment {
                 reactivationRefreshID = UUID()
@@ -250,7 +252,6 @@ struct OnboardingView: View {
             showsBusyExitAlert = false
             requestedOhMyZshInstall = false
             retainedShellPlan = nil
-            fdaOpenFailed = false
             model.dismissHomebrewFeedback()
             model.dismissShellFeedback()
         }
@@ -478,7 +479,7 @@ struct OnboardingView: View {
                     .controlSize(.small)
             } else {
                 Button("Authorize…") {
-                    fdaOpenFailed = !fdaGuide.open(locale: locale) {
+                    fdaGuide.open(locale: locale) {
                         fdaVerificationRequestID = UUID()
                     }
                 }
@@ -714,8 +715,14 @@ struct OnboardingView: View {
     private var fdaSubtitle: Text {
         if fdaVerification.result == nil { return Text("Checking…") }
         if fdaVerification.isVerified { return Text("Access Verified") }
-        if fdaOpenFailed { return Text("Open System Settings > Privacy & Security > Full Disk Access.") }
-        return Text("Inspect protected application data during uninstallation.")
+        switch fdaGuide.failure {
+        case .openSystemSettingsFailed:
+            return Text("System Settings could not be opened. Open Privacy & Security > Full Disk Access manually.")
+        case .settingsWindowNotDetected:
+            return Text("System Settings window could not be detected. Bring System Settings to the front or open Privacy & Security > Full Disk Access manually.")
+        case nil:
+            return Text("Inspect protected application data during uninstallation.")
+        }
     }
 
     private var onboardingShellPlanBinding: Binding<ShellActionPlan?> {

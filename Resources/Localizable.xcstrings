@@ -4101,6 +4101,58 @@
         }
       }
     },
+    "System Settings window could not be detected. Bring System Settings to the front or open Privacy & Security > Full Disk Access manually.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System Settings window could not be detected. Bring System Settings to the front or open Privacy & Security > Full Disk Access manually."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能检测到系统设置窗口。请将系统设置切换至前台，或手动前往“隐私与安全性 → 完全磁盘访问权限”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能偵測到系統設定視窗。請將系統設定切換至前景，或手動前往「隱私權與安全性 → 完整磁碟存取權」。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム設定のウインドウを検出できませんでした。システム設定を前面に表示するか、「プライバシーとセキュリティ > フルディスクアクセス」を手動で開いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 창을 감지할 수 없습니다. 시스템 설정을 앞으로 가져오거나 개인정보 보호 및 보안 > 전체 디스크 접근 권한을 직접 여세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Fenster der Systemeinstellungen konnte nicht erkannt werden. Hole die Systemeinstellungen in den Vordergrund oder öffne „Datenschutz & Sicherheit > Festplattenvollzugriff“ manuell."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de détecter la fenêtre Réglages Système. Placez Réglages Système au premier plan ou ouvrez manuellement Confidentialité et sécurité > Accès complet au disque."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo detectar la ventana de Ajustes del Sistema. Trae Ajustes del Sistema al frente o abre manualmente Privacidad y seguridad > Acceso total al disco."
+          }
+        }
+      }
+    },
     "Permission Required to Read Size": {
       "localizations": {
         "en": {

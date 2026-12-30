@@ -193,9 +193,9 @@ Apple 官方 [NSWorkspace.open(_:)](https://developer.apple.com/documentation/ap
 访问状态按用户选择采用实际受保护文件访问验证，不冒充系统授权开关查询：以只读受限 FD（`O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC`）打开 `/Library/Application Support/com.apple.TCC/TCC.db` 并校验为常规文件后立即关闭（不读取数据库内容），只有成功才显示“访问已验证”。刷新时机参考 Apple [didBecomeActiveNotification](https://developer.apple.com/documentation/appkit/nsapplication/didbecomeactivenotification)，绿色语义使用 [tint(_:)](https://developer.apple.com/documentation/swiftui/view/tint(_:)-93mfq)。文件缺失、权限拒绝和其他错误不等同于已授权。
 
 
-### PermissionFlow 拖拽授权引导
+### GrantKit 侧边伴随授权引导
 
-使用上游 [PermissionFlow 固定提交](https://github.com/jaywcjlove/PermissionFlow/tree/65434c9ae04dba97cf52c1dffbe3e4e62b547c82) 的原版 core 与 SystemSettingsKit，按 MIT 许可作为本地 Swift Package 维护。保留上游面板、拖拽和单屏跟随几何，修正拖拽提示字号、系统“减少动态效果”的响应，以及多屏时按系统设置窗口与屏幕最大相交面积选屏；包内记录来源摘要和维护差异。controller 让单次导航返回真实打开结果，并在打开前记住原前台；tracker 将可见目标丢失、冷启动等待和关闭后的排队回调纳入明确生命周期，避免宿主重复打开或引导结束后保留 Timer。原版跟随仅在有效引导期间运行，不请求额外辅助功能授权，不调用上游完整磁盘权限状态 provider。
+使用远端 Swift Package `GrantKit`（`https://github.com/slippinstudio/GrantKit.git`，`from: "1.0.4"`）的 `CompanionPanelController` 驱动 `.fullDiskAccess` 侧边伴随引导，静态链接且不产生额外 `.bundle`。Cellar 在启动引导前向 `PermissionRegistry.shared` 注册 `ProtectedFileAccessVerification` 权威探针（`O_NOFOLLOW` / `fstat(S_IFREG)` / `TCC.db` 与 hosted test 守卫），仅 `.verified` 映射为 `.granted`，防止与默认探测结论不一致；并分别处理系统设置打开失败（`.systemError`）与设置窗口未检测到（`.settingsWindowNotDetected`）。窗口跟随仅在有效引导期间运行，不请求额外辅助功能或屏幕录制授权。
 
 Apple [NSWorkspace.open(_:)](https://developer.apple.com/documentation/appkit/nsworkspace/open(_:)) 返回打开结果；[optionOnScreenOnly](https://developer.apple.com/documentation/coregraphics/cgwindowlistoption/optiononscreenonly) 只列出可见窗口，进程存在不能等同窗口可见。
 
