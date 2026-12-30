@@ -1,4 +1,5 @@
 import Combine
+import Darwin
 import Foundation
 
 enum ProtectedFileAccessResult: Sendable, Equatable {
@@ -42,10 +43,25 @@ final class ProtectedFileAccessVerification: ObservableObject {
         }
     }
 
+    nonisolated static func readResult(file: URL) -> ProtectedFileAccessResult {
+        let descriptor = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else {
+            switch errno {
+            case EACCES, EPERM: return .denied
+            default: return .unavailable
+            }
+        }
+        defer { close(descriptor) }
+        var status = stat()
+        guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG else { return .unavailable }
+        return .verified
+    }
+
     static func liveCheck() async -> ProtectedFileAccessResult {
         guard !AppRuntime.isRunningTests else { return .unavailable }
-        let directory = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Cookies")
-        let worker = Task.detached(priority: .utility) { readResult(directory: directory) }
+        // Use the system database so an individual app-data grant cannot satisfy the probe.
+        let file = URL(filePath: "/Library/Application Support/com.apple.TCC/TCC.db")
+        let worker = Task.detached(priority: .utility) { readResult(file: file) }
         return await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
     }
 }

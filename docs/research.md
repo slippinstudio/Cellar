@@ -96,9 +96,9 @@ Shell 执行失败证据依据：[Apple `terminationStatus`](https://developer.a
 | 对从网络取得的 package file，Apple 指引用户打开 package 并按照 Installer 屏幕说明操作；该文档没有承诺每次会出现哪一种认证或权限提示 | Apple 官方 | [Install and uninstall apps from the internet or a disc](https://support.apple.com/guide/mac-help/install-and-uninstall-other-apps-mh35835/mac) |
 | Gatekeeper 会检查从 App Store 外下载的软件，并结合 Developer ID/notarization 识别已知恶意内容 | Apple 官方 | [Safely open apps on your Mac](https://support.apple.com/102445) |
 
-基于上述资料，1.0 采用更严格的项目决策：Cellar 只接受 Homebrew 官方 latest stable Release 中适用于当前平台的精确 `Homebrew.pkg`，而且该 Release 必须提供该资产的有效官方 SHA-256。Cellar 验证 digest 完整匹配、package signature 和 Gatekeeper assessment；digest 缺失/无效/不匹配，或任一 trust check 无法完成、结果缺失、无效或失败时一律 fail closed，不打开 package，并显示原因和 Homebrew 官方网站链接。这个 SHA-256 必需条件是 Cellar 安全契约，不是对 Homebrew Release 永远提供 digest 的事实声明。
+基于上述资料，1.0 采用更严格的项目决策：Cellar 只接受 Homebrew 官方 latest stable Release 中适用于当前平台的精确 `Homebrew.pkg`，而且该 Release 必须提供该资产的有效官方 SHA-256。Cellar 验证 digest 完整匹配与 `pkgutil` Apple Developer ID Installer 签名链（生产流程不调用 `spctl`）；digest 缺失/无效/不匹配，或签名链校验无法完成、结果缺失、无效或失败时一律 fail closed，不执行安装，并显示原因和 Homebrew 官方网站链接。这个 SHA-256 必需条件是 Cellar 安全契约，不是对 Homebrew Release 永远提供 digest 的事实声明。
 
-通过全部验证后，Cellar 按 Apple 对网络 package 的指引请求系统打开，并将后续屏幕说明留给 Installer。Cellar 不执行远端 shell installer、不实现 package 内部步骤、不运行自己的 `sudo`，也不收集管理员密码。“安装引导不处理认证、许可或权限提示”是该流程的项目权限边界；Apple 资料只证明系统 Installer 的屏幕流程，不保证具体提示必然出现。
+通过全部验证后，Cellar 通过一次 macOS 系统管理员授权静默执行 `/usr/sbin/installer -pkg <package> -target /`。Cellar 不执行远端 shell installer、不实现 package 内部步骤、不运行自己的 `sudo`、不收集管理员密码，也不安装常驻特权服务。
 
 Command Line Tools 则直接采用 Apple 文档中的 `xcode-select --install` 和系统对话框。Cellar 只做状态检测和发起请求，不下载或封装 CLT payload；系统对话框、许可、完成与取消状态进入人工验收。nvm 只链接其官方项目安装说明，1.0 不在 App 中执行远端安装脚本。
 
@@ -190,7 +190,7 @@ Command Line Tools 则直接采用 Apple 文档中的 `xcode-select --install` �
 
 Apple 官方 [NSWorkspace.open(_:)](https://developer.apple.com/documentation/appkit/nsworkspace/open(_:)) 的返回值只说明 URL 是否已打开，不说明系统隐私权限是否已授予。[Apple 平台安全性](https://support.apple.com/guide/security/controlling-app-access-to-files-secddd1d86a6/web) 说明用户控制 App 的文件访问。设置入口使用 macOS 的 `x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles` 页面定位；该定位不是 Apple 承诺稳定的公共 API，因此始终提供手动导航文案，并处理无法打开的情况。真实页面定位与授权结果列入人工验收。
 
-访问状态按用户选择采用实际目录访问验证，不冒充系统授权开关查询：以受限 FD 打开当前用户 Cookies 目录并尝试读取一个目录项，只有成功才显示“访问已验证”。刷新时机参考 Apple [didBecomeActiveNotification](https://developer.apple.com/documentation/appkit/nsapplication/didbecomeactivenotification)，绿色语义使用 [tint(_:)](https://developer.apple.com/documentation/swiftui/view/tint(_:)-93mfq)。目录缺失、权限拒绝和其他错误不等同于已授权，不触碰 TCC 数据库。
+访问状态按用户选择采用实际受保护文件访问验证，不冒充系统授权开关查询：以只读受限 FD（`O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC`）打开 `/Library/Application Support/com.apple.TCC/TCC.db` 并校验为常规文件后立即关闭（不读取数据库内容），只有成功才显示“访问已验证”。刷新时机参考 Apple [didBecomeActiveNotification](https://developer.apple.com/documentation/appkit/nsapplication/didbecomeactivenotification)，绿色语义使用 [tint(_:)](https://developer.apple.com/documentation/swiftui/view/tint(_:)-93mfq)。文件缺失、权限拒绝和其他错误不等同于已授权。
 
 
 ### PermissionFlow 拖拽授权引导

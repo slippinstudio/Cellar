@@ -341,23 +341,28 @@ final class CaskRemovalTests: XCTestCase {
         }
     }
 
-    func testKeptSharedDataAndGroupContainersStillHaveMeasuredSizes() throws {
+    func testKeptSharedDataIsSizedWithoutOpeningGroupContainers() throws {
         let fixture = try RemovalFixture()
         defer { fixture.remove() }
         _ = try fixture.app("Sample", bundle: "com.acme.sample")
         _ = try fixture.app("Sample Beta", bundle: "com.acme.sample")
         let data = try fixture.file("Library/Application Support/com.acme.sample/data")
         let group = try fixture.file("Library/Group Containers/group.com.acme.sample/data")
+        let groupDirectory = group.deletingLastPathComponent()
+        XCTAssertEqual(chmod(groupDirectory.path, 0), 0)
+        defer { chmod(groupDirectory.path, 0o700) }
         let package = fixture.package(extraArtifacts: [.init(kind: "trash", values: ["~/Library/Group Containers/group.com.acme.sample"], category: .zap)])
         let plan = try fixture.scanner.scan(package: package, cache: fixture.home.appending(path: "Library/Caches/Homebrew"), otherCasks: [])
-        for path in [data.deletingLastPathComponent().path, group.deletingLastPathComponent().path] {
-            let entry = try XCTUnwrap(plan.entries.first { $0.path == path })
-            XCTAssertEqual(entry.disposition, .protected)
-            XCTAssertGreaterThan(try XCTUnwrap(entry.estimatedBytes), 0)
-            XCTAssertNil(entry.sizeFailure)
-        }
+        let dataEntry = try XCTUnwrap(plan.entries.first { $0.path == data.deletingLastPathComponent().path })
+        XCTAssertEqual(dataEntry.disposition, .protected)
+        XCTAssertGreaterThan(try XCTUnwrap(dataEntry.estimatedBytes), 0)
+        XCTAssertNil(dataEntry.sizeFailure)
+        let groupEntry = try XCTUnwrap(plan.entries.first { $0.path == groupDirectory.path })
+        XCTAssertEqual(groupEntry.disposition, .protected)
+        XCTAssertNil(groupEntry.estimatedBytes)
+        XCTAssertNil(groupEntry.sizeFailure)
         XCTAssertEqual(plan.removalBytes, plan.applicationBytes, "Measured protected data must not enter removal totals")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: group.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: groupDirectory.path))
     }
 
     func testPermissionFailureReportsReasonWithoutChangingDeletionEligibility() throws {
@@ -375,6 +380,35 @@ final class CaskRemovalTests: XCTestCase {
         XCTAssertEqual(entry.sizeFailure, .permissionDenied)
         let roundtrip = try JSONDecoder().decode(CaskRemovalPlan.self, from: JSONEncoder().encode(plan))
         XCTAssertEqual(roundtrip.entries.first { $0.path == cache.path }?.sizeFailure, .permissionDenied)
+    }
+
+    func testNestedGroupContainerArtifactsOnlyInspectTheTopLevelEntry() throws {
+        let fixture = try RemovalFixture()
+        defer { fixture.remove() }
+        let app = try fixture.app("Sample", bundle: "com.acme.sample")
+        let nested = try fixture.file("Library/Group Containers/group.example/Subdir/item")
+        let group = nested.deletingLastPathComponent().deletingLastPathComponent()
+        XCTAssertEqual(chmod(group.path, 0), 0)
+        defer { chmod(group.path, 0o700) }
+        let package = fixture.package(extraArtifacts: [
+            .init(kind: "trash", values: ["~/Library/Group Containers/group.example/Subdir", nested.path,
+                                           "~/Library/Group Containers/group.example/a/b/c/d/e/f/g"], category: .zap)
+        ])
+        let plan = try fixture.scanner.scan(package: package, cache: fixture.home.appending(path: "NoCache"), otherCasks: [])
+        let groupEntries = plan.entries.filter { $0.path == group.path || $0.path.hasPrefix(group.path + "/") }
+        XCTAssertEqual(groupEntries.map(\.path), [group.path])
+        let entry = try XCTUnwrap(groupEntries.first)
+        XCTAssertEqual(entry.disposition, .protected)
+        XCTAssertEqual(entry.fingerprint, try CaskRemovalFileSystem.fingerprint(group.path))
+        XCTAssertNil(entry.estimatedBytes)
+        XCTAssertNil(entry.sizeFailure)
+        XCTAssertFalse(plan.warnings.contains(.incompleteScan))
+
+        try FileManager.default.removeItem(at: app)
+        let postflight = CaskRemovalPostflight(removal: plan, failures: [], installationRemoved: true)
+        XCTAssertEqual(postflight.paths.filter { $0.outcome == .retained }.map(\.path), [group.path])
+        XCTAssertEqual(postflight.remaining.map(\.path), [group.path])
+        XCTAssertTrue(postflight.failures.isEmpty)
     }
 
     func testSizeBudgetCannotSuppressDiscoveredPathsOrChangeOwnership() throws {
@@ -756,6 +790,89 @@ final class CaskRemovalTests: XCTestCase {
         XCTAssertThrowsError(try tampered.validate(ownerHome: fixture.home.path, now: now))
     }
 
+    func testAdministratorRetryDistinguishesProtectedUserDataFromFilesystemPermissions() throws {
+        let fixture = try RemovalFixture()
+        defer { fixture.remove() }
+        let differentUser: uid_t = getuid() == 0 ? 1 : 0
+        for directory in ["Containers", "Application Scripts", "Cookies"] {
+            let item = try fixture.file("Library/\(directory)/com.acme.sample")
+            XCTAssertFalse(try CaskRemovalAuthorizationRequest.allowsRetry(for: item.path, home: fixture.home.path))
+            XCTAssertTrue(try CaskRemovalAuthorizationRequest.allowsRetry(for: item.path, home: fixture.home.path, userID: differentUser))
+        }
+        let group = try fixture.file("Library/Group Containers/group.com.acme.sample")
+        XCTAssertFalse(try CaskRemovalAuthorizationRequest.allowsRetry(for: group.path, home: fixture.home.path, userID: differentUser))
+        let cache = try fixture.file("Library/Caches/Homebrew/downloads/sample.dmg")
+        XCTAssertTrue(try CaskRemovalAuthorizationRequest.allowsRetry(for: cache.path, home: fixture.home.path))
+        let missing = fixture.home.appending(path: "Library/Containers/missing")
+        XCTAssertThrowsError(try CaskRemovalAuthorizationRequest.allowsRetry(for: missing.path, home: fixture.home.path)) { error in
+            XCTAssertEqual(error as? POSIXError, POSIXError(.ENOENT))
+        }
+    }
+
+    func testAdministratorRetryDoesNotUseTheOwnerOfASymlinkTarget() throws {
+        try XCTSkipIf(getuid() == 0, "The symlink needs a different owner from its root-owned target")
+        let fixture = try RemovalFixture()
+        defer { fixture.remove() }
+        let containers = fixture.home.appending(path: "Library/Containers")
+        try FileManager.default.createDirectory(at: containers, withIntermediateDirectories: true)
+        let target = URL(filePath: "/usr/bin/true")
+        var metadata = stat()
+        XCTAssertEqual(stat(target.path, &metadata), 0)
+        XCTAssertEqual(metadata.st_uid, 0)
+        let link = containers.appending(path: "com.acme.sample")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        XCTAssertFalse(try CaskRemovalAuthorizationRequest.allowsRetry(for: link.path, home: fixture.home.path))
+    }
+
+    func testAdministratorRetryNormalizesHomeWithTrailingSlash() throws {
+        let fixture = try RemovalFixture()
+        defer { fixture.remove() }
+        let item = try fixture.file("Library/Containers/com.acme.sample")
+        let home = fixture.home.path + "/"
+        XCTAssertTrue(CaskRemovalAuthorizationRequest.allows(item.path, home: home))
+        XCTAssertFalse(try CaskRemovalAuthorizationRequest.allowsRetry(for: item.path, home: home))
+    }
+
+    func testEnhancedUninstallRetainsProtectedUserDataAndOnlyAuthorizesTheCache() async throws {
+        let authorizer = RecordingCaskRemovalAuthorizer()
+        let fixture = try FakeBrewFixture(caskRemovalAuthorizer: authorizer)
+        defer { fixture.remove() }
+        _ = try fixture.installSampleApplication()
+        let container = fixture.directoryURL.appending(path: "Library/Containers/com.acme.sample")
+        let cache = fixture.directoryURL.appending(path: "Library/Caches/com.acme.sample")
+        defer {
+            chflags(container.path, 0)
+            chflags(cache.path, 0)
+        }
+        for directory in [container, cache] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            // An immutable directory produces EPERM without relying on the test host's TCC grants.
+            guard chflags(directory.path, UInt32(UF_IMMUTABLE)) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        }
+        let plan = try await fixture.client.planCaskRemoval("sample")
+        let entries = try XCTUnwrap(plan.caskRemoval).entries
+        for directory in [container, cache] {
+            let entry = try XCTUnwrap(entries.first { $0.path == directory.path })
+            XCTAssertEqual(entry.disposition, .remove)
+            XCTAssertThrowsError(try CaskRemovalFileSystem.remove(entry)) { error in
+                XCTAssertEqual((error as? POSIXError)?.code, .EPERM)
+            }
+        }
+
+        let result = try await fixture.client.execute(plan)
+        let requests = await authorizer.requests
+        XCTAssertEqual(requests, [[cache.path]])
+        XCTAssertEqual(result.outcome, .partial)
+        XCTAssertEqual(result.caskRemovalPathResults.first { $0.path == container.path }?.outcome, .retained)
+        let failure = try XCTUnwrap(result.caskRemovalFailures.first { $0.path == container.path })
+        XCTAssertEqual(failure.reason, POSIXError(.EPERM).localizedDescription)
+        XCTAssertEqual(failure.recoveryReason, .permission)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: container.path))
+    }
+
     func testNonAppSymlinkInApplicationsDoesNotMarkScanIncomplete() throws {
         let fixture = try RemovalFixture()
         defer { fixture.remove() }
@@ -771,6 +888,16 @@ final class CaskRemovalTests: XCTestCase {
         let plan = try fixture.scanner.scan(package: package, cache: fixture.home.appending(path: "Library/Caches/Homebrew"), otherCasks: [])
         XCTAssertFalse(plan.warnings.contains(.incompleteScan))
         XCTAssertTrue(plan.entries.contains { $0.path == cache.deletingLastPathComponent().path && $0.disposition == .remove })
+    }
+}
+
+private actor RecordingCaskRemovalAuthorizer: CaskRemovalAuthorizing {
+    private(set) var requests: [[String]] = []
+
+    func remove(_ entries: [CaskRemovalEntry], home: URL, removal: CaskRemovalPlan,
+                applicationLifecycle: CaskApplicationLifecycle) async throws -> [CaskRemovalFailure] {
+        requests.append(entries.map(\.path))
+        return entries.map { .init(path: $0.path, error: POSIXError(.EPERM)) }
     }
 }
 

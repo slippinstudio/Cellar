@@ -43,9 +43,23 @@ struct CaskRemovalAuthorizationRequest: Codable {
         if let related = CaskRemovalPathPolicy.relatedPath(path, home: homeURL) { return !related.isSharedContainer }
         return path.hasPrefix(homeURL.appending(path: "Library/Caches/Homebrew").path + "/")
     }
+
+    static func allowsRetry(for path: String, home: String, userID: uid_t = getuid()) throws -> Bool {
+        guard allows(path, home: home) else { return false }
+        let homeURL = URL(filePath: home)
+        let appDataDirectories = ["Containers", "Application Scripts", "Cookies"]
+        guard appDataDirectories.contains(where: { path.hasPrefix(homeURL.appending(path: "Library/\($0)").path + "/") }) else { return true }
+        // Administrator authorization does not grant access to the user's protected app data.
+        return try CaskRemovalFileSystem.ownerID(path) != userID
+    }
 }
 
-struct CaskRemovalAuthorizer: Sendable {
+protocol CaskRemovalAuthorizing: Sendable {
+    func remove(_ entries: [CaskRemovalEntry], home: URL, removal: CaskRemovalPlan,
+                applicationLifecycle: CaskApplicationLifecycle) async throws -> [CaskRemovalFailure]
+}
+
+struct CaskRemovalAuthorizer: CaskRemovalAuthorizing {
     let runner: ProcessRunner
 
     func remove(_ entries: [CaskRemovalEntry], home: URL, removal: CaskRemovalPlan,

@@ -182,11 +182,13 @@ struct CaskRemovalScanner: Sendable {
                 disposition: protectedPaths.contains(CaskRemovalPathPolicy.comparisonKey(entry.path)) ? .protected : entry.disposition,
                 fingerprint: entry.fingerprint, sizeFailure: entry.sizeFailure)
         }
-        // Size is observational: keeping a path never skips measurement or changes deletion eligibility.
         let sizeBudget = CaskRemovalScanBudget(entries: maximumScanEntries, duration: .seconds(2))
         entries = try entries.map { entry in
             try Task.checkCancellation()
             guard entry.sizeFailure == nil else { return entry }
+            // Sizing permanent shared data can prompt for app-data access without helping removal.
+            if entry.disposition == .protected,
+               CaskRemovalPathPolicy.relatedPath(entry.path, home: home)?.isSharedContainer == true { return entry }
             do {
                 let bytes = try CaskRemovalFileSystem.measureAllocatedSize(entry.path, budget: sizeBudget)
                 return CaskRemovalEntry(path: entry.path, category: entry.category, estimatedBytes: bytes,

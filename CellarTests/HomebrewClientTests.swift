@@ -1477,7 +1477,8 @@ struct FakeBrewFixture {
     let logURL: URL
     let client: HomebrewClient
 
-    init(applicationLifecycle: CaskApplicationLifecycle = .noRunningApplications) throws {
+    init(applicationLifecycle: CaskApplicationLifecycle = .noRunningApplications,
+         caskRemovalAuthorizer: (any CaskRemovalAuthorizing)? = nil) throws {
         directoryURL = CaskRemovalFileSystem.physicalURL(FileManager.default.temporaryDirectory)
             .appending(path: "CellarHomebrewClientTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
@@ -1693,6 +1694,7 @@ struct FakeBrewFixture {
             userName: "cellar-test",
             developerDirectoryProbeURL: brewURL,
             caskRemovalScanner: CaskRemovalScanner(home: directoryURL, applicationRoots: [directoryURL.appending(path: "Applications")]),
+            caskRemovalAuthorizer: caskRemovalAuthorizer,
             caskApplicationLifecycle: applicationLifecycle
         )
     }

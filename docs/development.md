@@ -46,6 +46,8 @@ sips -s format png \
 
 本地临时签名仅用于开发，不证明发布签名、Gatekeeper 或公证行为。macOS 也无法据此跨构建稳定识别应用身份，重新构建后可能需要重新授予隐私权限。Cellar 没有依赖团队签名互信的特权 Helper；Debug 的 Sparkle updater 仍默认关闭。Release 签名由发布流水线通过证书和团队参数覆盖。
 
+本地开发运行使用 Debug。无签名 Release（`CODE_SIGNING_ALLOWED=NO`）仅用于 CI 和产物校验。Release 启用了 Hardened Runtime 的库验证，临时签名的 Release 无法加载缺少 Team ID 的 Sparkle。Release 运行验收须使用同一团队的签名证书重签主 App、Sparkle 及其嵌套组件。
+
 构建脚本裁剪 Sparkle 架构并调整最低系统版本后，本地临时签名构建必须按依赖顺序重新签名其 XPC、Autoupdate、Updater 和 framework，再由 Xcode 签名主 App。脚本会校验 framework 的完整嵌套签名。构建后可用 `codesign --verify --deep --strict build/DerivedData-Debug/Build/Products/Debug/Cellar.app` 校验整个 App；只校验主程序不能发现嵌入框架的签名失效。无签名构建跳过此步骤，证书发布继续使用流水线的独立签名流程。
 
 ## 测试隔离
@@ -64,7 +66,7 @@ sips -s format png \
 - Hosted tests 通过 `XCTestConfigurationFilePath` 识别测试进程，禁止根视图自动刷新。
 - Shell adapter 测试复制 Bundle Manager 到临时目录并注入临时 HOME，只允许修改测试 `.zshrc`、Oh My Zsh fixture 和 adapter runtime；不得访问用户真实 Shell 配置或网络。
 - Catalog、线上版本和 npm Registry search 测试注入本地 fake transport，覆盖有界结果、ETag/cache、取消、超时、无效响应和独立部分失败；不得访问真实 endpoint。
-- CLT/Homebrew setup 测试注入状态探测、latest stable Release metadata、下载、SHA-256、package signature、Gatekeeper assessment 和 system opener。必须分别断言 digest 缺失/无效/不匹配及两项 trust check 失败均不调用 opener，并返回原因和官方链接。只使用 fixture 与临时目录，不请求系统 CLT UI，不打开 Installer，不写 `/opt/homebrew`。
+- CLT/Homebrew setup 测试注入状态探测、latest stable Release metadata、下载、SHA-256、`pkgutil` Apple Developer ID Installer 签名链校验与管理员授权安装器替身（`assessGatekeeper` 仅保留独立单测，生产流程不调用 `spctl`）。必须分别断言 digest 缺失/无效/不匹配及签名链校验失败均不调用授权安装器，并返回原因和官方链接。只使用 fixture 与临时目录，不请求系统 CLT UI 或真实管理员认证，不打开 Installer，不写 `/opt/homebrew`。
 - Batch coordinator 测试使用 fake typed operations，断言同 provider/type、顺序执行、项目失败后继续、父任务取消时停止未开始项、无回滚声明和正确 post-refresh。
 - 任务反馈测试断言会话内摘要、部分完成和逐项结果，以及重启后不恢复历史、不读写旧 `activity.json`。
 - 文件日志测试注入临时日志目录、独立 UserDefaults 和时钟，验证等级过滤、设置持久化、UTC 跨日分卷、保留期限、单文件 10 MiB／总量 50 MiB 限制、去敏及 IO 失败重试；不写入用户日志目录。

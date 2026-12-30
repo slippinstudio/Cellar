@@ -43,15 +43,19 @@ enum CaskRemovalPathPolicy {
               path.hasPrefix(home.appending(path: "Library").path + "/") else { return nil }
         let relative = String(path.dropFirst(home.appending(path: "Library").path.count + 1))
         let components = relative.split(separator: "/")
-        guard components.count >= 2, components.count <= 8 else { return nil }
+        guard components.count >= 2 else { return nil }
         let root = String(components[0])
+        if root == "Group Containers" {
+            // Keep only the directory entry so discovery and postflight never descend into the group.
+            let container = home.appending(path: "Library/Group Containers/\(components[1])")
+            return RelatedPath(path: container.path, category: .applicationData, isSharedContainer: true)
+        }
         let caches: Set<String> = ["Caches", "Logs", "HTTPStorages", "WebKit"]
         let data: Set<String> = ["Application Support", "Preferences", "Containers", "Application Scripts",
-                                 "Saved Application State", "Cookies", "LaunchAgents", "Group Containers"]
-        guard caches.contains(root) || data.contains(root),
+                                 "Saved Application State", "Cookies", "LaunchAgents"]
+        guard components.count <= 8, caches.contains(root) || data.contains(root),
               !(root == "Caches" && components[1].lowercased().precomposedStringWithCanonicalMapping == "homebrew") else { return nil }
-        return RelatedPath(path: path, category: caches.contains(root) ? .cache : .applicationData,
-                           isSharedContainer: root == "Group Containers")
+        return RelatedPath(path: path, category: caches.contains(root) ? .cache : .applicationData, isSharedContainer: false)
     }
 
     static func overlaps(_ first: String, _ second: String) -> Bool {

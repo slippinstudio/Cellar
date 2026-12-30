@@ -1,0 +1,112 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSAppDataUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar checks the data associated with a Homebrew app so you can review it before removal."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar 会检查 Homebrew 应用的关联数据，供你在移除前确认。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar 會檢查 Homebrew App 的相關資料，供你在移除前確認。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar は Homebrew アプリに関連するデータを調べ、削除前に確認できるようにします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar는 제거하기 전에 확인할 수 있도록 Homebrew 앱과 관련된 데이터를 검사합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar prüft die Daten einer Homebrew-App, damit du sie vor dem Entfernen überprüfen kannst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar examine les données associées à une app Homebrew pour vous permettre de les vérifier avant leur suppression."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar comprueba los datos asociados a una app de Homebrew para que puedas revisarlos antes de eliminarlos."
+          }
+        }
+      }
+    },
+    "NSRemovableVolumesUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar checks for other copies of the app on removable volumes to keep shared data when you uninstall it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为在卸载时保留共享数据，Cellar 会检查可移动宗卷上是否有该应用的其他副本。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為了在解除安裝時保留共享資料，Cellar 會檢查卸除式卷宗上是否有此 App 的其他副本。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar は、アンインストール時に共有データを保持するため、リムーバブルボリューム上に同じアプリの別のコピーがないか確認します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar는 앱을 제거할 때 공유 데이터를 보존하기 위해 이동식 볼륨에 앱의 다른 복사본이 있는지 확인합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar sucht auf Wechselmedien nach weiteren Kopien der App, damit gemeinsam genutzte Daten bei der Deinstallation erhalten bleiben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar recherche d’autres copies de l’app sur les volumes amovibles afin de conserver les données partagées lors de la désinstallation."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellar busca otras copias de la app en volúmenes extraíbles para conservar los datos compartidos al desinstalarla."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

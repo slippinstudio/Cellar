@@ -200,7 +200,7 @@ Node Manager 源码的受限清理契约使用可选 `cleanupItems` 保留逐项
 
 共享任务反馈按当前语言渲染 operation、scope、状态、原因与步骤，完成结果可展开逐项检查并关闭。整个反馈区域按内容高度占用空间，空反馈不预留高度；内容较多时限制总高度并整体滚动，为下方主页面保留可用空间，不按每张结果卡片分别嵌套滚动。安装、配置与维护等任务进度跨页面可见，搜索只在页面结果区显示加载状态，refresh 只在工具栏显示进度，均不提供停止入口。Activity 页面、历史搜索、筛选和复制菜单已移除。
 
-`ActivityDiagnosticsStore` 只在当前进程内保留最多 100 条、每字段最多 16,000 字符的去敏技术记录。单项任务和摘要共享会话内 ID；批次 provider 诊断作为单独的当前会话集合提供。用户从Settings > 通用 > 日志的通用会话诊断入口显式打开诊断窗口并选择记录；命令、stdout、stderr 和技术详情只在此展示和复制，不进入文件日志，并提示截断与敏感信息风险。去敏处理覆盖已知凭证/header/私钥/用户路径模式，不声称可以识别所有秘密，也不读取诊断中引用的文件路径。有限原因区分状态变化、工具不可用、网络、权限、准备失败、取消和无法复验；批次逐项结果与普通页面反馈共享这些恢复建议。CLT 请求与已验证 Homebrew Installer 的系统交接以各自语义动作记录成功，不表示工具已安装。
+`ActivityDiagnosticsStore` 只在当前进程内保留最多 100 条、每字段最多 16,000 字符的去敏技术记录。单项任务和摘要共享会话内 ID；批次 provider 诊断作为单独的当前会话集合提供。用户从Settings > 通用 > 日志的通用会话诊断入口显式打开诊断窗口并选择记录；命令、stdout、stderr 和技术详情只在此展示和复制，不进入文件日志，并提示截断与敏感信息风险。去敏处理覆盖已知凭证/header/私钥/用户路径模式，不声称可以识别所有秘密，也不读取诊断中引用的文件路径。有限原因区分状态变化、工具不可用、网络、权限、准备失败、取消和无法复验；批次逐项结果与普通页面反馈共享这些恢复建议。CLT 请求成功只表示已请求系统安装对话框。Homebrew 安装动作等待系统安装器退出，并按退出结果记录。
 
 ## Homebrew
 
@@ -218,17 +218,17 @@ Discover 的 Homebrew 详情补全仅处理每来源已排序、去重并截取�
 
 Library 的 Formula 卸载确认展示计划中已有的已安装 Formula 依赖者；该列表不包括 Cask，也不等同于 Homebrew 对具体已安装版本的卸载拒绝判据。列表仍参与执行前 freshness 复验，标准 Homebrew 拒绝保留失败语义，不添加强制或递归移除。installed inventory 仍受每路 2 MiB capture 上限保护；超限时 packages section 失败，独立读取成功的配置与 Tap 保留，不能把截断输出当作完整清单。真实大型 inventory 容量尚未经本机验证。
 
-Homebrew 的 `.pkg` Cask 安装由 Homebrew 自身调用需要管理员权限的系统 installer；Cellar 不提供该流程的密码、TTY 或 sudo helper。此边界不同于通过信任检查后打开官方 `Homebrew.pkg` 的系统 Installer 引导。需要授权的 Cask 安装／卸载仍可能失败；残留清理的一次性授权不覆盖 Homebrew 安装器或卸载钩子。
+Homebrew 的 `.pkg` Cask 安装由 Homebrew 自身调用需要管理员权限的系统 installer；Cellar 不提供该流程的密码、TTY 或 sudo helper。此边界不同于通过信任检查后经管理员授权执行官方 `Homebrew.pkg` 的安装流程。需要授权的 Cask 安装／卸载仍可能失败；残留清理的一次性授权不覆盖 Homebrew 安装器或卸载钩子。
 
 ### Homebrew setup
 
-Setup service 把职责拆开且可注入：Homebrew 官方 latest stable Release metadata client、bounded downloader、SHA-256 validator、package-signature validator、Gatekeeper assessor、临时文件 owner 与 system opener。metadata 必须给出精确 `Homebrew.pkg` 的有效官方 SHA-256；digest 缺失/无效/不匹配、package signature 无法完成或无效、Gatekeeper assessment 无法完成或失败时一律 fail closed，不打开 package，并返回具体原因与 Homebrew 官方网站链接。不得降级为 shell installer。
+安装服务将官方 Release 元数据、限大小下载、SHA-256、安装包签名和系统安装器执行作为可注入边界。安装契约要求精确 `Homebrew.pkg` 资产的有效官方 SHA-256，并通过 `pkgutil` 验证 Apple Developer ID Installer 签名链。任一校验缺失或失败时须停止安装并返回原因和 Homebrew 官方网站链接。生产流程未调用 `spctl`。
 
-当前 `HomebrewReleaseClient`、`HomebrewInstallerTrustClient` 和 `HomebrewSetupService` 已通过 Home 的显式按钮接入。失败或取消会删除本次自有临时目录；成功打开后保留安装包，用户确认系统安装已完成或取消后，Home 通过 `finishInstallerHandoff()` 释放并显式刷新本机状态，期间拒绝重复发起。系统打开成功不代表安装完成；释放失败时保留交接状态以允许再次尝试。已存在 Homebrew 目录但未检测到可用安装时不提供覆盖安装动作。
+生产安装入口等待安装器退出，随后尝试清理本次临时下载。失败或取消时也尝试清理。Cellar 成功安装后幂等配置 `~/.zprofile` 中的 `brew shellenv`。目标已被占用时拒绝覆盖安装。
 
-Homebrew 安装动作重新检测 CLT 与目标占用情况；setup service 的可注入 eligibility guard 在开始时和下载、digest、signature、Gatekeeper 全部通过后、紧邻系统 opener 之前再次执行。目录/文件占用、断开符号链接、访问失败或无法确定的目标均 fail closed，并返回结构化原因和官方链接，不使用首屏缓存状态作为交接授权。
+Homebrew 安装动作重新检测 CLT 与目标占用情况；setup service 的可注入 eligibility guard 在下载前和完成 SHA-256 与签名校验后、请求系统安装前各执行一次。目录/文件占用、断开符号链接、访问失败或无法确定的目标均 fail closed，并返回结构化原因和官方链接，不使用首屏缓存状态作为交接授权。
 
-系统 Installer 的打开流程本身不授予 Cellar 提权能力。Cellar 只请求系统打开已验证 package；系统随后实际显示的许可、认证或权限提示不属于安装引导契约。该流程不运行 `sudo`、不收集密码、不实现安装步骤。已检测到异常 Homebrew 时只提供诊断和官方恢复入口，不覆盖或删除现有目录。
+Cellar 请求一次 macOS 系统管理员授权来执行 `/usr/sbin/installer -pkg <package> -target /`。安装步骤由官方安装包执行，授权由系统处理。
 
 Command Line Tools service 只检测状态并执行 Apple 文档规定的 `xcode-select --install`，由系统显示安装对话框；自动测试替换该边界，不弹系统 UI。nvm setup 只提供官方指引，不执行远端脚本。
 
@@ -315,4 +315,4 @@ Manager 从只读 Bundle 快照安装到版本化 Application Support：
 
 ### 完全磁盘访问权限引导
 
-Settings 的通用页由 `FullDiskAccessSettingsView` 提供完全磁盘访问权限入口及失败提示。`FullDiskAccessGuide` 持有原版 `PermissionFlowController`，使用 `Vendor/PermissionFlow` 本地 Swift Package；上游来源固定为 `65434c9ae04dba97cf52c1dffbe3e4e62b547c82`，来源摘要与维护差异见包内 README 和 UPSTREAM.json。保留原版面板、拖拽及跟随几何，拖拽提示使用 10 点常规字重，方向箭头在系统开启“减少动态效果”时静止、关闭后恢复原版动画；controller 扩展单次导航结果并在导航前记录原前台应用，宿主不再额外打开设置。tracker 以明确状态区分冷启动与已出现后丢失窗口，丢失或等待超时后结束引导，清空状态、回收 Timer 与观察，已排队的回调不能复活跟随。恢复后由用户重新点击授权入口。原版 30 Hz 跟随仅在引导有效期间运行；不额外请求辅助功能或屏幕录制，不调用上游完整磁盘状态 provider。MIT 来源和许可随 App 打包。`ProtectedFileAccessVerification` 在设置页出现和 App 重新激活时，通过共享 FD 路径边界在后台验证当前用户 Cookies 目录的只读访问，只读取一个目录项，不递归、不读取文件内容；成功仅显示绿色“访问已验证”，不宣称完整磁盘授权状态。拒绝与无法验证分开表达，取消与迟到结果不更新已离开或被后续验证替代的页面。Hosted tests 的默认检测关闭，自动测试注入临时目录或假检测。仍拒绝时由用户自行退出重开，读取失败仍按实际结果报告。
+Settings 的通用页由 `FullDiskAccessSettingsView` 提供完全磁盘访问权限入口及失败提示。`FullDiskAccessGuide` 持有原版 `PermissionFlowController`，使用 `Vendor/PermissionFlow` 本地 Swift Package；上游来源固定为 `65434c9ae04dba97cf52c1dffbe3e4e62b547c82`，来源摘要与维护差异见包内 README 和 UPSTREAM.json。保留原版面板、拖拽及跟随几何，拖拽提示使用 10 点常规字重，方向箭头在系统开启“减少动态效果”时静止、关闭后恢复原版动画；controller 扩展单次导航结果并在导航前记录原前台应用，宿主不再额外打开设置。tracker 以明确状态区分冷启动与已出现后丢失窗口，丢失或等待超时后结束引导，清空状态、回收 Timer 与观察，已排队的回调不能复活跟随。恢复后由用户重新点击授权入口。原版 30 Hz 跟随仅在引导有效期间运行；不额外请求辅助功能或屏幕录制，不调用上游完整磁盘状态 provider。MIT 来源和许可随 App 打包。`ProtectedFileAccessVerification` 在设置页出现和 App 重新激活时，在后台以只读模式打开系统 TCC 数据库，成功后立即关闭文件描述符，不读取数据库内容；成功仅显示绿色“访问已验证”，不宣称完整磁盘授权状态。拒绝与无法验证分开表达，取消与迟到结果不更新已离开或被后续验证替代的页面。Hosted tests 的默认检测关闭，自动测试使用临时文件、临时目录或注入的探针结果。仍拒绝时由用户自行退出重开，读取失败仍按实际结果报告。

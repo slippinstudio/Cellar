@@ -242,17 +242,18 @@ extension HomebrewClient {
                 guard try verification.cacheOwnershipIsUnchanged(entry) else {
                     throw HomebrewClientError.stateChanged
                 }
-                try CaskRemovalFileSystem.remove(entry, shouldContinue: Task.checkCancellation)
+                do {
+                    try CaskRemovalFileSystem.remove(entry, shouldContinue: Task.checkCancellation)
+                } catch let error as POSIXError where error.code == .EACCES || error.code == .EPERM {
+                    guard caskRemovalAuthorizer != nil,
+                          try CaskRemovalAuthorizationRequest.allowsRetry(
+                              for: entry.path, home: CaskRemovalFileSystem.physicalURL(currentDirectoryURL).path
+                          ) else { throw error }
+                    authorizationNeeded.append(entry)
+                    continue
+                }
                 guard !CaskRemovalFileSystem.exists(entry.path) else { throw HomebrewClientError.stateChanged }
                 await progress?.update(entry.path, status: .removed)
-            } catch let error as POSIXError where error.code == .EACCES || error.code == .EPERM {
-                if caskRemovalAuthorizer != nil,
-                   CaskRemovalAuthorizationRequest.allows(entry.path, home: CaskRemovalFileSystem.physicalURL(currentDirectoryURL).path) {
-                    authorizationNeeded.append(entry)
-                } else {
-                    failures.append(.init(path: entry.path, error: error))
-                    await progress?.update(entry.path, status: .retained)
-                }
             } catch is CancellationError { throw CancellationError() }
             catch {
                 failures.append(.init(path: entry.path, error: error))

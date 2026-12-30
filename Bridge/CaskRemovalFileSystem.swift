@@ -59,6 +59,16 @@ enum CaskRemovalFileSystem {
         return try identity(parent: parent, name: name)
     }
 
+    static func ownerID(_ path: String) throws -> uid_t {
+        let (parent, name) = try openParent(path)
+        defer { close(parent) }
+        var value = stat()
+        guard fstatat(parent, name, &value, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        return value.st_uid
+    }
+
     static func exists(_ path: String) -> Bool {
         do { return try isPresent(path) }
         catch { return true } // Unreadable paths remain candidates for the strict identity check.

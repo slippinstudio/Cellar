@@ -41,7 +41,7 @@ actor HomebrewClient {
     let currentDirectoryURL: URL
     private let developerDirectoryProbeURL: URL
     let caskRemovalScanner: CaskRemovalScanner
-    let caskRemovalAuthorizer: CaskRemovalAuthorizer?
+    let caskRemovalAuthorizer: (any CaskRemovalAuthorizing)?
     let caskApplicationLifecycle: CaskApplicationLifecycle
     private var mutationInProgress = false
 
@@ -62,7 +62,7 @@ actor HomebrewClient {
         userName: String = NSUserName(),
         developerDirectoryProbeURL: URL = URL(filePath: "/usr/bin/xcode-select"),
         caskRemovalScanner: CaskRemovalScanner? = nil,
-        caskRemovalAuthorizer: CaskRemovalAuthorizer? = nil,
+        caskRemovalAuthorizer: (any CaskRemovalAuthorizing)? = nil,
         caskApplicationLifecycle: CaskApplicationLifecycle = .live
     ) {
         self.brewURL = brewURL

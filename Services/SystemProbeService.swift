@@ -46,7 +46,7 @@ actor SystemProbeService {
                 snapshot: nil
             )
         }
-        let client = HomebrewClient(brewURL: executable, runner: runner, caskRemovalAuthorizer: .init(runner: runner))
+        let client = HomebrewClient(brewURL: executable, runner: runner, caskRemovalAuthorizer: CaskRemovalAuthorizer(runner: runner))
         homebrewClient = client
         let homebrewSnapshot = try await client.loadSnapshot(includingOutdated: includingOutdated)
         return HomebrewStatus(
@@ -236,7 +236,7 @@ actor SystemProbeService {
         guard let executable = locator.locate("brew", path: environment["PATH", default: ""]) else {
             throw BridgeError.executableNotFound("brew")
         }
-        let client = HomebrewClient(brewURL: executable, runner: runner, caskRemovalAuthorizer: .init(runner: runner))
+        let client = HomebrewClient(brewURL: executable, runner: runner, caskRemovalAuthorizer: CaskRemovalAuthorizer(runner: runner))
         homebrewClient = client
         return client
     }

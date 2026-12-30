@@ -22,6 +22,8 @@
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSAppDataUsageDescription</key>
+	<string>Cellar checks the data associated with a Homebrew app so you can review it before removal.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSExceptionDomains</key>
@@ -36,6 +38,8 @@
 	</dict>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 SlippinDylan Studio. All rights reserved.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Cellar checks for other copies of the app on removable volumes to keep shared data when you uninstall it.</string>
 	<key>CellarUpdateChannel</key>
 	<string>$(CELLAR_UPDATE_CHANNEL)</string>
 	<key>CellarUpdaterEnabled</key>

@@ -10,18 +10,26 @@ struct HomebrewInstallerTrustClient: Sendable {
         try Task.checkCancellation()
         let result = try await run(request(executable: "/usr/sbin/pkgutil", arguments: ["--check-signature", package.path], package: package))
         try Task.checkCancellation()
-        let lines = result.outputText
-            .split(separator: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        // Accept either Apple's Developer ID distribution chain (real Homebrew.pkg)
-        // or an Apple-trusted root status, requiring exit code 0 and untruncated output.
-        let hasTrustedStatus = lines.contains { $0.hasPrefix("Status: signed by a certificate trusted by") }
-        let hasDeveloperIDDistributionChain =
-            lines.contains { $0.hasPrefix("Status: signed by a developer certificate issued by Apple for distribution") }
-            && lines.contains { $0.contains("Developer ID Installer:") }
-            && lines.contains { $0.contains("Apple Root CA") }
+        let lines = result.outputText.split(whereSeparator: \.isNewline).filter { !$0.allSatisfy(\.isWhitespace) }
+        let trimmed = lines.map { $0.trimmingCharacters(in: .whitespaces) }
         guard result.terminationStatus == 0, !result.standardOutputWasTruncated, !result.standardErrorWasTruncated,
-              hasTrustedStatus || hasDeveloperIDDistributionChain
+              trimmed.contains("Status: signed by a developer certificate issued by Apple for distribution"),
+              let header = trimmed.firstIndex(of: "Certificate Chain:")
+        else { throw HomebrewSetupFailure.packageSignature }
+
+        // pkgutil indents the chain and its metadata beneath the section header.
+        let headerIndent = lines[header].prefix(while: \.isWhitespace).count
+        let section = lines.dropFirst(header + 1)
+            .prefix { $0.prefix(while: \.isWhitespace).count > headerIndent }
+        guard let first = section.first else { throw HomebrewSetupFailure.packageSignature }
+        let entryIndent = first.prefix(while: \.isWhitespace).count
+        let chain = section
+            .filter { $0.prefix(while: \.isWhitespace).count == entryIndent }
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        guard chain.count == 3,
+              chain[0].hasPrefix("1. Developer ID Installer: "),
+              chain[1] == "2. Developer ID Certification Authority",
+              chain[2] == "3. Apple Root CA"
         else { throw HomebrewSetupFailure.packageSignature }
     }
 

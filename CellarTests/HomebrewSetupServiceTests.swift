@@ -216,9 +216,23 @@ final class HomebrewSetupServiceTests: XCTestCase {
         }
     }
 
+    private static let developerIDSignature = """
+        Package "Homebrew.pkg":
+           Status: signed by a developer certificate issued by Apple for distribution
+           Certificate Chain:
+            1. Developer ID Installer: Homebrew Fixture
+               Expires: 2030-01-01 00:00:00 +0000
+               SHA256 Fingerprint:
+                   01 23 45 67 89 AB CD EF
+            2. Developer ID Certification Authority
+            3. Apple Root CA
+        """
+
     func testSignatureAndGatekeeperRejectMissingInvalidOrTruncatedVerdicts() async throws {
         let package = URL(filePath: "/tmp/cellar-fixture/Homebrew.pkg")
-        for result in [Self.processResult("Status: no signature"), Self.processResult(""), Self.processResult("Status: signed by a certificate trusted by Mac OS X", status: 1), Self.processResult("Status: signed by a certificate trusted by Mac OS X", truncated: true)] {
+        for result in [Self.processResult("Status: no signature"), Self.processResult(""),
+                       Self.processResult(Self.developerIDSignature, status: 1),
+                       Self.processResult(Self.developerIDSignature, truncated: true)] {
             let trust = HomebrewInstallerTrustClient(run: { _ in result })
             do { try await trust.validatePackageSignature(package); XCTFail("Expected signature rejection") }
             catch { XCTAssertEqual(error as? HomebrewSetupFailure, .packageSignature) }
@@ -231,7 +245,7 @@ final class HomebrewSetupServiceTests: XCTestCase {
         let requests = SetupRequests()
         let trust = HomebrewInstallerTrustClient(run: { request in
             await requests.record(request)
-            return Self.processResult("   Status: signed by a certificate trusted by Mac OS X", error: "\(package.path): accepted\nsource=Notarized Developer ID")
+            return Self.processResult(Self.developerIDSignature, error: "\(package.path): accepted\nsource=Notarized Developer ID")
         })
         try await trust.validatePackageSignature(package)
         try await trust.assessGatekeeper(package)
@@ -242,6 +256,31 @@ final class HomebrewSetupServiceTests: XCTestCase {
         XCTAssertEqual(recorded[0].timeout, .seconds(30))
         XCTAssertEqual(recorded[0].currentDirectoryURL, package.deletingLastPathComponent())
         XCTAssertNil(recorded[0].environment["HOME"])
+    }
+
+    func testSignatureRequiresExactStatusAndOrderedDeveloperIDInstallerChain() async throws {
+        let package = URL(filePath: "/tmp/cellar-fixture/Homebrew.pkg")
+        let signature = Self.developerIDSignature
+        let status = "Status: signed by a developer certificate issued by Apple for distribution"
+        let invalidVerdicts = [
+            (status, "Status: signed by a certificate trusted by macOS"),
+            (status, status + " (unexpected suffix)"),
+            ("Developer ID Installer: Homebrew Fixture", "Apple Development: Homebrew Fixture"),
+            ("Developer ID Installer: Homebrew Fixture", "Mac App Store Installer: Homebrew Fixture"),
+            ("    2. Developer ID Certification Authority\n", ""),
+            ("2. Developer ID Certification Authority\n    3. Apple Root CA", "3. Apple Root CA\n    2. Developer ID Certification Authority"),
+            ("Certificate Chain:", "Unrelated Output:"),
+            ("Certificate Chain:", "Certificate Chain:\n   Unrelated Output:")
+        ]
+        for (original, replacement) in invalidVerdicts {
+            let verdict = signature.replacingOccurrences(of: original, with: replacement)
+            XCTAssertNotEqual(verdict, signature)
+            let trust = HomebrewInstallerTrustClient(run: { _ in Self.processResult(verdict) })
+            do {
+                try await trust.validatePackageSignature(package)
+                XCTFail("Expected signature rejection for \(replacement)")
+            } catch { XCTAssertEqual(error as? HomebrewSetupFailure, .packageSignature) }
+        }
     }
 
     func testCLTOnlyUsesControlledDetectionAndSystemRequest() async throws {

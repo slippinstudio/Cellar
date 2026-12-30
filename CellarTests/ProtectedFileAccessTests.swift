@@ -30,6 +30,41 @@ final class ProtectedFileAccessTests: XCTestCase {
         XCTAssertEqual(ProtectedFileAccessVerification.readResult(directory: root.appending(path: "missing")), .unavailable)
     }
 
+    func testFileVerificationSucceedsWithReadOnlyPermissionsAndReportsMissingFile() throws {
+        let root = try fixtureDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "probe.db")
+        let contents = Data([1, 2, 3])
+        try contents.write(to: file)
+        XCTAssertEqual(chmod(file.path, 0o400), 0)
+
+        XCTAssertEqual(ProtectedFileAccessVerification.readResult(file: file), .verified)
+        XCTAssertEqual(try Data(contentsOf: file), contents)
+        XCTAssertEqual(ProtectedFileAccessVerification.readResult(file: root.appending(path: "missing.db")), .unavailable)
+    }
+
+    func testFileVerificationReportsReadPermissionDenial() throws {
+        try XCTSkipIf(geteuid() == 0, "Root can open mode-000 files")
+        let root = try fixtureDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "probe.db")
+        try Data([1]).write(to: file)
+        XCTAssertEqual(chmod(file.path, 0), 0)
+        XCTAssertEqual(ProtectedFileAccessVerification.readResult(file: file), .denied)
+    }
+
+    func testFileVerificationRejectsSymlinksAndNonRegularFiles() throws {
+        let root = try fixtureDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "probe.db")
+        try Data([1]).write(to: file)
+        let link = root.appending(path: "link.db")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+
+        XCTAssertEqual(ProtectedFileAccessVerification.readResult(file: link), .unavailable)
+        XCTAssertEqual(ProtectedFileAccessVerification.readResult(file: root), .unavailable)
+    }
+
     func testRefreshClearsEarlierVerifiedAccessWhenAccessChanges() async {
         let checker = AccessSequence()
         let model = ProtectedFileAccessVerification(checkAccess: { await checker.next() })
