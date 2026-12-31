@@ -265,6 +265,7 @@ jobs:
           test -d "$app/Contents/Frameworks/Sparkle.framework"
           cmp -s Resources/GrantKit-LICENSE.txt "$app/Contents/Resources/GrantKit-LICENSE.txt"
           cmp -s Resources/GrantKit-NOTICE.txt "$app/Contents/Resources/GrantKit-NOTICE.txt"
+          cmp -s Resources/OnboardKit-LICENSE.txt "$app/Contents/Resources/OnboardKit-LICENSE.txt"
           managers="$app/Contents/Resources/Managers"
           diff -qr Resources/Managers "$managers"
           test -z "$(find "$managers" \( -name '.runtime' -o -name '*.log' -o -name '*.tmp' -o -name '.DS_Store' \) -print -quit)"

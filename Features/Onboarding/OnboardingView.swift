@@ -1,14 +1,14 @@
 import AppKit
 import Combine
+import OnboardKit
 import SwiftUI
 
 private enum OnboardingSetupRequest: Equatable {
-    case commandLineTools, homebrew, node, finishInstaller
+    case commandLineTools, homebrew, node, ohMyZsh
 }
 
-private enum OnboardingIntroPhase: Equatable {
-    case playing(UUID)
-    case finished
+private enum OnboardingStepIndex: Int {
+    case welcome, coreTools, environment, complete
 }
 
 @MainActor
@@ -21,7 +21,6 @@ struct OnboardingView: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ObservedObject var model: AppModel
     @ObservedObject private var operationStore: OperationStore
@@ -32,8 +31,9 @@ struct OnboardingView: View {
     @StateObject private var fdaGuide = FullDiskAccessGuide()
     @StateObject private var closeController = OnboardingCloseController()
 
-    @State private var step: OnboardingStep = .welcome
-    @State private var introPhase: OnboardingIntroPhase = .playing(UUID())
+    @State private var stepIndex = OnboardingStepIndex.welcome.rawValue
+    @State private var introToken = UUID()
+    @State private var showsWindowChrome = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     @State private var isWindowVisible = false
     @State private var needsResetOnAppear = false
     @State private var hasCompletedInitialProbe = false
@@ -69,24 +69,28 @@ struct OnboardingView: View {
     }
 
     var body: some View {
-        ZStack {
-            switch introPhase {
-            case .playing(let cycleID):
-                OnboardingIntroAnimationView {
-                    withAnimation(.easeOut(duration: reduceMotion ? 0.15 : 0.45)) {
-                        introPhase = .finished
-                    }
-                }
-                .id(cycleID)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .finished:
-                onboardingContent
-                    .transition(.opacity)
-            }
-        }
-        .frame(width: 460, height: 560)
+        let onboardLocale = OnboardLocale.resolveLanguage(
+            preferredLanguages: Bundle.main.preferredLocalizations
+        ).locale
+        let appIcon = NSApp.applicationIconImage
+        return OnboardFlowView(
+            steps: steps(appIcon: appIcon),
+            configuration: OnboardConfiguration(
+                appIcon: appIcon,
+                windowSize: OnboardingWindowConfigurator.contentSize,
+                locale: onboardLocale
+            ),
+            currentStepIndex: $stepIndex,
+            replayIntroToken: introToken,
+            showsCardChrome: false,
+            onWindowChromeVisibilityChanged: { showsWindowChrome = $0 },
+            isBusy: isOnboardingBusy,
+            onCompleted: finishAndOpenMainWindow
+        )
+        .ignoresSafeArea()
         .background(OnboardingWindowConfigurator(
             restoresMainWindowOnTeardown: !isStandaloneWindow,
+            showsWindowChrome: showsWindowChrome,
             shouldClose: handleWindowShouldClose
         ))
         .alert("Skip Setup?", isPresented: $showsSkipConfirmation) {
@@ -138,8 +142,9 @@ struct OnboardingView: View {
             closeController.allowsClose = false
             if needsResetOnAppear {
                 needsResetOnAppear = false
-                step = .welcome
-                introPhase = .playing(UUID())
+                stepIndex = OnboardingStepIndex.welcome.rawValue
+                showsWindowChrome = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                introToken = UUID()
                 fdaVerificationRequestID = UUID()
             }
         }
@@ -160,8 +165,12 @@ struct OnboardingView: View {
             }
         }
         .task(id: reactivationRefreshID) {
-            guard reactivationRefreshID != nil, isWindowVisible, !AppRuntime.isRunningTests else { return }
+            guard let refreshID = reactivationRefreshID, isWindowVisible, !AppRuntime.isRunningTests else { return }
+            defer {
+                if reactivationRefreshID == refreshID { reactivationRefreshID = nil }
+            }
             await dashboard.refreshPrerequisitesOnly(showLoading: false)
+            guard !Task.isCancelled else { return }
             dashboard.refreshShellProfileState()
             if isWaitingForCLT {
                 evaluateCLTWaitedState(onReactivation: true)
@@ -174,11 +183,13 @@ struct OnboardingView: View {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled && isWaitingForCLT else { return }
                 await dashboard.refreshPrerequisitesOnly(showLoading: false)
+                guard !Task.isCancelled && isWaitingForCLT else { return }
                 evaluateCLTWaitedState(onReactivation: false)
             }
         }
         .task(id: setupRequest) {
             guard let request = setupRequest else { return }
+            defer { setupRequest = nil }
             switch request {
             case .commandLineTools:
                 cltNeedsReinstall = false
@@ -214,19 +225,21 @@ struct OnboardingView: View {
                     nodeInstallError = model.homebrewOperationError
                     model.dismissHomebrewFeedback()
                 }
-            case .finishInstaller:
-                if await dashboard.finishInstallerHandoff() {
-                    await model.refresh()
-                    await dashboard.refreshPrerequisitesOnly(showLoading: false)
+            case .ohMyZsh:
+                omzNeedsReinstall = false
+                requestedOhMyZshInstall = true
+                await model.prepareShellAction(.init(action: .installOhMyZsh))
+                if model.shellPlan == nil {
+                    requestedOhMyZshInstall = false
+                    omzNeedsReinstall = true
                 }
             }
-            setupRequest = nil
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             guard isWindowVisible, !AppRuntime.isRunningTests else { return }
             fdaGuide.dismissPanel()
             fdaVerificationRequestID = UUID()
-            if step == .coreTools || step == .environment {
+            if stepIndex == OnboardingStepIndex.coreTools.rawValue || stepIndex == OnboardingStepIndex.environment.rawValue {
                 reactivationRefreshID = UUID()
             }
         }
@@ -257,324 +270,196 @@ struct OnboardingView: View {
         }
     }
 
-    // MARK: - Main Content Layout
-
-    private var onboardingContent: some View {
-        VStack(spacing: 0) {
-            if step == .welcome {
-                VStack(spacing: 16) {
-                    Spacer(minLength: 0)
-                    stepHeader
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 36)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                VStack(spacing: 12) {
-                    stepHeader
-                }
-                .padding(.top, step == .complete ? 28 : 20)
-                .padding(.horizontal, 28)
-                .frame(maxWidth: .infinity)
-
-                GeometryReader { proxy in
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            Spacer(minLength: 12)
-                            stepBody
-                            Spacer(minLength: 12)
-                        }
-                        .padding(.horizontal, 28)
-                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                    }
-                    .scrollIndicators(.automatic)
-                }
-            }
-
-            footer
-                .padding(.bottom, step == .complete ? 22 : 28)
-                .padding(.top, 8)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private func steps(appIcon: NSImage?) -> [OnboardStep] {
+        [
+            .welcome(.init(
+                title: String(localized: "Welcome to Cellar"),
+                subtitle: String(localized: "Cellar checks your Mac’s developer tools and helps you configure what you need before opening your workspace."),
+                icon: appIcon
+            )),
+            .tasks(id: "coreTools", .init(
+                title: String(localized: "Core Tools"),
+                subtitle: String(localized: "Command Line Tools and Homebrew power package management in Cellar. You can skip anything you don’t need."),
+                items: [commandLineToolsItem, homebrewItem]
+            )),
+            .tasks(id: "environment", .init(
+                title: String(localized: "Environment & Permissions"),
+                subtitle: String(localized: "Set up optional developer tools and grant Full Disk Access for thorough Cask uninstallation."),
+                items: [nodeItem, ohMyZshItem, fullDiskAccessItem]
+            )),
+            .complete(.init(
+                title: String(localized: "You’re All Set"),
+                subtitle: String(localized: "Your workspace is ready. You can adjust any tool or permission anytime in Environment or Settings."),
+                primaryButtonTitle: String(localized: "Start Using Cellar")
+            ))
+        ]
     }
 
-    @ViewBuilder
-    private var stepHeader: some View {
-        if step == .welcome {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 80, height: 80)
-                .accessibilityHidden(true)
-        } else if step == .complete {
-            OnboardingCelebrationIconView()
-                .frame(width: 80, height: 80)
-                .accessibilityHidden(true)
-        }
+    // MARK: - Task Rows
 
-        VStack(spacing: 8) {
-            Text(stepTitle)
-                .font(.system(size: step == .welcome ? 28 : 24, weight: .semibold))
-                .multilineTextAlignment(.center)
-
-            Text(stepSubtitle)
-                .font(.system(size: 13.5))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+    private var commandLineToolsItem: OnboardTaskItem {
+        let status: OnboardTaskStatus
+        if isCLTInstalled {
+            status = .completed
+        } else if isWaitingForCLT || dashboard.setupState == .requestingCommandLineTools {
+            status = .running(progress: nil)
+        } else if isCheckingCLT {
+            status = .checking
+        } else if cltNeedsReinstall || dashboard.commandLineTools == .failed {
+            status = .failed
+        } else {
+            status = .pending
         }
+        return OnboardTaskItem(
+            id: "commandLineTools",
+            icon: .image(NSImage(resource: .commandLineToolsIcon)),
+            title: String(localized: "Command Line Tools"),
+            detail: cltDetail,
+            status: status,
+            isRequired: false,
+            primaryAction: installAction(.commandLineTools, status: status, retry: cltNeedsReinstall)
+        )
     }
 
-    @ViewBuilder
-    private var stepBody: some View {
-        switch step {
-        case .welcome:
-            EmptyView()
-        case .coreTools:
-            VStack(spacing: 12) {
-                commandLineToolsRow
-                homebrewRow
-            }
-        case .environment:
-            VStack(spacing: 12) {
-                nodeRow
-                ohMyZshRow
-                fullDiskAccessRow
-            }
-        case .complete:
-            completeSummaryCard
+    private var homebrewItem: OnboardTaskItem {
+        let installation = homebrewInstallation
+        let offersWebsite: Bool
+        if case .failed(.homebrew) = dashboard.setupState {
+            offersWebsite = !isHomebrewInstalled
+        } else if case .unavailable = installation {
+            offersWebsite = true
+        } else {
+            offersWebsite = false
         }
+
+        let status: OnboardTaskStatus
+        if isHomebrewInstalled {
+            status = .completed
+        } else if dashboard.setupState == .preparingInstaller {
+            status = .running(progress: nil)
+        } else if isCheckingHomebrew || installation == .checking {
+            status = .checking
+        } else {
+            status = offersWebsite ? .failed : .pending
+        }
+
+        let primaryAction: OnboardTaskAction?
+        switch installation {
+        case .notInstalled:
+            primaryAction = installAction(.homebrew, status: status, retry: homebrewNeedsReinstall)
+        case .commandLineToolsRequired, .notChecked:
+            primaryAction = installAction(.homebrew, status: status, isEnabled: false)
+        case .installed, .checking, .unavailable:
+            primaryAction = nil
+        }
+
+        return OnboardTaskItem(
+            id: "homebrew",
+            icon: .image(NSImage(resource: .homebrewBrand)),
+            title: String(localized: "Homebrew"),
+            detail: homebrewDetail,
+            status: status,
+            isRequired: false,
+            primaryAction: primaryAction,
+            secondaryAction: status == .failed && offersWebsite ? OnboardTaskAction(String(localized: "Website")) {
+                openURL(CatalogWebsites.homebrew)
+            } : nil
+        )
     }
 
-    // MARK: - Step 2: Core Tools
+    private var nodeItem: OnboardTaskItem {
+        let status: OnboardTaskStatus
+        if isNodeReady {
+            status = .completed
+        } else if isInstallingNode {
+            status = .running(progress: nil)
+        } else if isProbing {
+            status = .checking
+        } else {
+            status = nodeNeedsReinstall ? .failed : .pending
+        }
+        return OnboardTaskItem(
+            id: "node",
+            icon: .image(NSImage(resource: .nodeBrand)),
+            title: String(localized: "Node.js"),
+            detail: nodeDetail,
+            status: status,
+            isRequired: false,
+            primaryAction: installAction(.node, status: status, retry: nodeNeedsReinstall, isEnabled: isHomebrewInstalled)
+        )
+    }
 
-    private var commandLineToolsRow: some View {
-        let isBusyInstalling = isWaitingForCLT || dashboard.setupState == .requestingCommandLineTools
+    private var ohMyZshItem: OnboardTaskItem {
+        let status: OnboardTaskStatus
+        if isOhMyZshInstalled {
+            status = .completed
+        } else if model.isShellWorking {
+            status = .running(progress: nil)
+        } else if isProbing {
+            status = .checking
+        } else {
+            status = omzNeedsReinstall ? .failed : .pending
+        }
+        return OnboardTaskItem(
+            id: "ohMyZsh",
+            icon: .image(NSImage(resource: .ohMyZshBrand)),
+            title: String(localized: "Oh My Zsh"),
+            detail: ohMyZshDetail,
+            status: status,
+            isRequired: false,
+            primaryAction: installAction(.ohMyZsh, status: status, retry: omzNeedsReinstall, isEnabled: model.managers != nil)
+        )
+    }
 
-        return OnboardingSetupRow(
-            icon: AnyView(Image("CommandLineToolsIcon").resizable().scaledToFit()),
-            title: "Command Line Tools",
-            subtitle: cltSubtitle,
-            showsProgressBar: false
+    private var fullDiskAccessItem: OnboardTaskItem {
+        let status: OnboardTaskStatus
+        let detail: String
+        if fdaVerification.isVerified {
+            status = .completed
+            detail = String(localized: "Access Verified")
+        } else {
+            // The guide's published failure stays visible while reactivation rechecks access.
+            switch fdaGuide.failure {
+            case .openSystemSettingsFailed:
+                status = .failed
+                detail = String(localized: "System Settings could not be opened. Open Privacy & Security > Full Disk Access manually.")
+            case .settingsWindowNotDetected:
+                status = .failed
+                detail = String(localized: "System Settings window could not be detected. Bring System Settings to the front or open Privacy & Security > Full Disk Access manually.")
+            case nil:
+                status = fdaVerification.result == nil ? .checking : .pending
+                detail = String(localized: "Inspect protected application data during uninstallation.")
+            }
+        }
+        return OnboardTaskItem(
+            id: "fullDiskAccess",
+            icon: .system("lock.shield.fill"),
+            title: String(localized: "Full Disk Access"),
+            detail: detail,
+            status: status,
+            isRequired: false,
+            primaryAction: status == .pending || status == .failed ? OnboardTaskAction(
+                String(localized: "Authorize…"), isEnabled: fdaVerification.result != nil
+            ) {
+                fdaGuide.open(locale: locale) {
+                    fdaVerificationRequestID = UUID()
+                }
+            } : nil
+        )
+    }
+
+    private func installAction(
+        _ request: OnboardingSetupRequest,
+        status: OnboardTaskStatus,
+        retry: Bool = false,
+        isEnabled: Bool = true
+    ) -> OnboardTaskAction? {
+        guard status == .pending || status == .failed else { return nil }
+        return OnboardTaskAction(
+            retry ? String(localized: "Reinstall") : String(localized: "Install Now"),
+            isEnabled: isEnabled && !model.isBusy && setupRequest == nil
         ) {
-            if isCLTInstalled {
-                installedCheckmark
-            } else if isBusyInstalling || isCheckingCLT {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Button(cltNeedsReinstall ? LocalizedStringResource("Reinstall") : LocalizedStringResource("Install Now")) {
-                    setupRequest = .commandLineTools
-                }
-                .disabled(model.isBusy)
-            }
-        }
-    }
-
-    private var homebrewRow: some View {
-        let isInstalling = dashboard.setupState == .preparingInstaller
-
-        return OnboardingSetupRow(
-            icon: AnyView(Image("HomebrewBrand").resizable().scaledToFit()),
-            title: "Homebrew",
-            subtitle: homebrewSubtitle,
-            showsProgressBar: isInstalling
-        ) {
-            if isHomebrewInstalled {
-                installedCheckmark
-            } else if isInstalling || isCheckingHomebrew {
-                ProgressView()
-                    .controlSize(.small)
-            } else if homebrewInstallation == .notInstalled {
-                HStack(spacing: 8) {
-                    if case .failed(.homebrew) = dashboard.setupState {
-                        Button("Website") { openURL(CatalogWebsites.homebrew) }
-                    }
-                    Button(homebrewNeedsReinstall ? LocalizedStringResource("Reinstall") : LocalizedStringResource("Install Now")) {
-                        setupRequest = .homebrew
-                    }
-                    .disabled(model.isBusy)
-                }
-            } else if case .unavailable = homebrewInstallation {
-                Button("Website") { openURL(CatalogWebsites.homebrew) }
-            } else {
-                Button("Install Now") {}
-                    .disabled(true)
-            }
-        }
-    }
-
-    // MARK: - Step 3: Optional Stack & Permissions
-
-    private var nodeRow: some View {
-        OnboardingSetupRow(
-            icon: AnyView(Image("NodeBrand").resizable().scaledToFit()),
-            title: "Node.js",
-            subtitle: nodeSubtitle,
-            showsProgressBar: isInstallingNode
-        ) {
-            if isNodeReady {
-                installedCheckmark
-            } else if isInstallingNode || isProbing {
-                ProgressView()
-                    .controlSize(.small)
-            } else if isHomebrewInstalled {
-                Button(nodeNeedsReinstall ? LocalizedStringResource("Reinstall") : LocalizedStringResource("Install Now")) {
-                    setupRequest = .node
-                }
-                .disabled(model.isBusy)
-            } else {
-                Button("Install Now") {}
-                    .disabled(true)
-            }
-        }
-    }
-
-    private var ohMyZshRow: some View {
-        let isInstalling = model.isShellWorking
-
-        return OnboardingSetupRow(
-            icon: AnyView(Image("OhMyZshBrand").resizable().scaledToFit()),
-            title: "Oh My Zsh",
-            subtitle: ohMyZshSubtitle,
-            showsProgressBar: isInstalling
-        ) {
-            if isOhMyZshInstalled {
-                installedCheckmark
-            } else if isInstalling || isProbing {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Button(omzNeedsReinstall ? LocalizedStringResource("Reinstall") : LocalizedStringResource("Install Now")) {
-                    omzNeedsReinstall = false
-                    requestedOhMyZshInstall = true
-                    Task {
-                        await model.prepareShellAction(.init(action: .installOhMyZsh))
-                        if model.shellPlan == nil {
-                            requestedOhMyZshInstall = false
-                            omzNeedsReinstall = true
-                        }
-                    }
-                }
-                .disabled(model.isBusy || model.managers == nil)
-            }
-        }
-    }
-
-    private var fullDiskAccessRow: some View {
-        OnboardingSetupRow(
-            icon: AnyView(
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Color.accentColor)
-            ),
-            title: "Full Disk Access",
-            subtitle: fdaSubtitle,
-            showsProgressBar: false
-        ) {
-            if fdaVerification.isVerified {
-                installedCheckmark
-            } else if fdaVerification.result == nil {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Button("Authorize…") {
-                    fdaGuide.open(locale: locale) {
-                        fdaVerificationRequestID = UUID()
-                    }
-                }
-            }
-        }
-    }
-
-    private var installedCheckmark: some View {
-        Image(systemName: "checkmark.circle.fill")
-            .font(.system(size: 22))
-            .foregroundStyle(Color.green)
-            .transition(.scale.combined(with: .opacity))
-            .accessibilityLabel("Installed")
-    }
-
-    // MARK: - Step 4: Complete Summary
-
-    private var completeSummaryCard: some View {
-        VStack(spacing: 10) {
-            summaryRow(title: "Command Line Tools", ready: isCLTInstalled)
-            summaryRow(title: "Homebrew", ready: isHomebrewInstalled)
-            summaryRow(title: "Node.js", ready: isNodeReady)
-            summaryRow(title: "Oh My Zsh", ready: isOhMyZshInstalled)
-            summaryRow(title: "Full Disk Access", ready: fdaVerification.isVerified)
-        }
-        .padding(16)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.top, 2)
-    }
-
-    private func summaryRow(title: LocalizedStringResource, ready: Bool) -> some View {
-        HStack(spacing: 10) {
-            Text(title)
-                .font(.system(size: 13.5))
-            Spacer(minLength: 0)
-            if ready {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.green)
-                    .font(.system(size: 16))
-                    .accessibilityLabel("Ready")
-            } else {
-                Text("Not Set Up")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    // MARK: - Footer Navigation (Buckle-inspired circular controls)
-
-    private var footer: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 16) {
-                if let previous = step.previous, step != .complete {
-                    Button {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                            step = previous
-                        }
-                    } label: {
-                        Image(systemName: "arrow.left")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 40, height: 40)
-                            .background(Color(nsColor: .controlBackgroundColor), in: Circle())
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isOnboardingBusy)
-                    .opacity(isOnboardingBusy ? 0.35 : 1)
-                    .accessibilityLabel("Back")
-                    .help("Back")
-                }
-
-                Button {
-                    advance()
-                } label: {
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(Color(nsColor: .windowBackgroundColor))
-                        .frame(width: 52, height: 52)
-                        .background(Color.primary, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(isOnboardingBusy)
-                .opacity(isOnboardingBusy ? 0.35 : 1)
-                .keyboardShortcut(.defaultAction)
-                .accessibilityLabel(primaryActionTitle)
-                .help(primaryActionTitle)
-            }
-
-            if step == .complete {
-                Text("Start Using Cellar")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
+            setupRequest = request
         }
     }
 
@@ -593,7 +478,7 @@ struct OnboardingView: View {
     }
 
     private var isCheckingCLT: Bool {
-        !hasCompletedInitialProbe && (dashboard.commandLineTools == .notLoaded || dashboard.commandLineTools == .loading)
+        !AppRuntime.isRunningTests && !hasCompletedInitialProbe && (dashboard.commandLineTools == .notLoaded || dashboard.commandLineTools == .loading)
     }
 
     private var isCheckingHomebrew: Bool {
@@ -608,9 +493,10 @@ struct OnboardingView: View {
             || dashboard.setupState == .requestingCommandLineTools
             || dashboard.setupState == .preparingInstaller
             || isInstallingNode
-            || model.isShellWorking
-            || model.isRefreshing
-            || model.operationStore.hasActiveOperations
+            || setupRequest != nil
+            || reactivationRefreshID != nil
+            || (!AppRuntime.isRunningTests && fdaVerification.result == nil)
+            || model.isBusy
     }
 
     private var isCLTInstalled: Bool {
@@ -631,98 +517,59 @@ struct OnboardingView: View {
         model.shell?.ohMyZshInstalled == true
     }
 
-    private var stepTitle: LocalizedStringResource {
-        switch step {
-        case .welcome: "Welcome to Cellar"
-        case .coreTools: "Core Tools"
-        case .environment: "Environment & Permissions"
-        case .complete: "You’re All Set"
-        }
-    }
-
-    private var stepSubtitle: LocalizedStringResource {
-        switch step {
-        case .welcome: "Cellar checks your Mac’s developer tools and helps you configure what you need before opening your workspace."
-        case .coreTools: "Command Line Tools and Homebrew power package management in Cellar. You can skip anything you don’t need."
-        case .environment: "Set up optional developer tools and grant Full Disk Access for thorough Cask uninstallation."
-        case .complete: "Your workspace is ready. You can adjust any tool or permission anytime in Environment or Settings."
-        }
-    }
-
-    private var primaryActionTitle: LocalizedStringResource {
-        switch step {
-        case .welcome: "Get Started"
-        case .coreTools, .environment: "Next"
-        case .complete: "Start Using Cellar"
-        }
-    }
-
-    private var cltSubtitle: Text {
-        if isCheckingCLT { return Text("Checking…") }
-        if isCLTInstalled { return Text("Installed") }
+    private var cltDetail: String? {
+        if isCheckingCLT || isCLTInstalled { return nil }
         if isWaitingForCLT || dashboard.setupState == .requestingCommandLineTools {
-            return Text("Waiting for macOS Command Line Tools installation…")
+            return String(localized: "Waiting for macOS Command Line Tools installation…")
         }
-        if case .failed(.commandLineTools) = dashboard.setupState { return Text(HomeSetupFailure.commandLineTools.message) }
-        if dashboard.commandLineTools == .failed { return Text("Command Line Tools could not be checked.") }
-        return Text("Required before installing Homebrew. macOS handles the installation.")
+        if case .failed(.commandLineTools) = dashboard.setupState { return String(localized: HomeSetupFailure.commandLineTools.message) }
+        if dashboard.commandLineTools == .failed { return String(localized: "Command Line Tools could not be checked.") }
+        return String(localized: "Required before installing Homebrew. macOS handles the installation.")
     }
 
-    private var homebrewSubtitle: Text {
+    private var homebrewDetail: String? {
         if case .installed(let info) = homebrewInstallation {
             if didConfigureTerminalBrew {
-                return Text("Installed (\(info.version)) · Ready in new Terminal windows.")
+                return String(localized: "Installed (\(info.version)) · Ready in new Terminal windows.")
             }
-            return Text("Installed (\(info.version))")
+            return String(localized: "Installed (\(info.version))")
         }
         if dashboard.setupState == .preparingInstaller {
             switch dashboard.homebrewInstallProgress {
-            case .fetchingRelease: return Text("Fetching official Homebrew release…")
-            case .downloading: return Text("Downloading official Homebrew installer…")
-            case .verifying: return Text("Verifying official package…")
-            case .installing: return Text("Installing Homebrew…")
-            case nil: return Text("Preparing System Installation")
+            case .fetchingRelease: return String(localized: "Fetching official Homebrew release…")
+            case .downloading: return String(localized: "Downloading official Homebrew installer…")
+            case .verifying: return String(localized: "Verifying official package…")
+            case .installing: return String(localized: "Installing Homebrew…")
+            case nil: return String(localized: "Preparing System Installation")
             }
         }
-        if isCheckingHomebrew { return Text("Checking…") }
-        if case .failed(.homebrew(let failure)) = dashboard.setupState { return Text(HomeSetupFailure.homebrew(failure).message) }
-        if homebrewInstallation == .commandLineToolsRequired { return Text("Install Command Line Tools first.") }
-        if case .unavailable = homebrewInstallation { return Text("Homebrew is unavailable. Check the official website for guidance.") }
-        return Text("Not Installed")
+        if isCheckingHomebrew { return nil }
+        if case .failed(.homebrew(let failure)) = dashboard.setupState { return String(localized: HomeSetupFailure.homebrew(failure).message) }
+        if homebrewInstallation == .commandLineToolsRequired { return String(localized: "Install Command Line Tools first.") }
+        if case .unavailable = homebrewInstallation { return String(localized: "Homebrew is unavailable. Check the official website for guidance.") }
+        return nil
     }
 
-    private var nodeSubtitle: Text {
-        if isProbing { return Text("Checking…") }
-        if isInstallingNode { return Text("Installing Node.js with Homebrew…") }
+    private var nodeDetail: String? {
+        if isProbing { return nil }
+        if isInstallingNode { return String(localized: "Installing Node.js with Homebrew…") }
         if let node = model.node {
-            return Text("Node \(HomeVersion.normalized(node.summary.nodeVersion))")
+            let version = HomeVersion.normalized(node.summary.nodeVersion)
+            return String(localized: "Node \(version)")
         }
-        if let nodeInstallError { return Text(verbatim: nodeInstallError) }
+        if let nodeInstallError { return nodeInstallError }
         if !isHomebrewInstalled {
-            return Text("Install Homebrew first to install Node.js automatically.")
+            return String(localized: "Install Homebrew first to install Node.js automatically.")
         }
-        return Text("Not Installed")
+        return nil
     }
 
-    private var ohMyZshSubtitle: Text {
-        if isProbing { return Text("Checking…") }
-        if model.isShellWorking { return Text("Installing Oh My Zsh…") }
-        if isOhMyZshInstalled { return Text("Installed") }
-        if let error = model.shellOperationError { return Text(verbatim: error) }
-        return Text("Optional. Manage Zsh themes and plugins from Cellar.")
-    }
-
-    private var fdaSubtitle: Text {
-        if fdaVerification.result == nil { return Text("Checking…") }
-        if fdaVerification.isVerified { return Text("Access Verified") }
-        switch fdaGuide.failure {
-        case .openSystemSettingsFailed:
-            return Text("System Settings could not be opened. Open Privacy & Security > Full Disk Access manually.")
-        case .settingsWindowNotDetected:
-            return Text("System Settings window could not be detected. Bring System Settings to the front or open Privacy & Security > Full Disk Access manually.")
-        case nil:
-            return Text("Inspect protected application data during uninstallation.")
-        }
+    private var ohMyZshDetail: String? {
+        if isProbing { return nil }
+        if model.isShellWorking { return String(localized: "Installing Oh My Zsh…") }
+        if isOhMyZshInstalled { return nil }
+        if let error = model.shellOperationError { return error }
+        return String(localized: "Optional. Manage Zsh themes and plugins from Cellar.")
     }
 
     private var onboardingShellPlanBinding: Binding<ShellActionPlan?> {
@@ -771,24 +618,13 @@ struct OnboardingView: View {
         }
     }
 
-    private func advance() {
-        guard !isOnboardingBusy else { return }
-        if let next = step.next {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                step = next
-            }
-        } else {
-            finishAndOpenMainWindow()
-        }
-    }
-
     private func handleWindowShouldClose() -> Bool {
         if closeController.allowsClose || onboardingState.isCompleted { return true }
         if isOnboardingBusy {
             showsBusyExitAlert = true
             return false
         }
-        if step == .complete {
+        if stepIndex == OnboardingStepIndex.complete.rawValue {
             finishAndOpenMainWindow()
             return isStandaloneWindow
         }
@@ -812,48 +648,5 @@ struct OnboardingView: View {
                 dismissWindow(id: AppScene.onboardingWindowID)
             }
         }
-    }
-}
-
-// MARK: - Unified Onboarding Setup Row
-
-private struct OnboardingSetupRow<Trailing: View>: View {
-    let icon: AnyView
-    let title: LocalizedStringResource
-    let subtitle: Text
-    var showsProgressBar: Bool = false
-    @ViewBuilder let trailing: () -> Trailing
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                icon
-                    .frame(width: 30, height: 30)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.system(size: 14, weight: .semibold))
-                    subtitle
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 8)
-
-                trailing()
-                    .controlSize(.large)
-            }
-
-            if showsProgressBar {
-                ProgressView()
-                    .progressViewStyle(.linear)
-                    .controlSize(.small)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

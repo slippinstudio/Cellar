@@ -15,8 +15,10 @@
 		C00000000000000000000035 /* BrandIcons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000036 /* BrandIcons.xcassets */; };
 		C00000000000000000000037 /* BrandIcons-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000038 /* BrandIcons-LICENSE.txt */; };
 		C00000000000000000000042 /* GrantKit-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000043 /* GrantKit-LICENSE.txt */; };
+		C00000000000000000000046 /* OnboardKit-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000047 /* OnboardKit-LICENSE.txt */; };
 		C00000000000000000000044 /* GrantKit-NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000045 /* GrantKit-NOTICE.txt */; };
 		C0000000000000000000003B /* GrantKit in Frameworks */ = {isa = PBXBuildFile; productRef = C0000000000000000000003D /* GrantKit */; };
+		C00000000000000000000048 /* OnboardKit in Frameworks */ = {isa = PBXBuildFile; productRef = C0000000000000000000004A /* OnboardKit */; };
 		C0000000000000000000003E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0000000000000000000003F /* PrivacyInfo.xcprivacy */; };
 		C00000000000000000000040 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000041 /* InfoPlist.xcstrings */; };
 /* End PBXBuildFile section */
@@ -42,6 +44,7 @@
 		C00000000000000000000036 /* BrandIcons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BrandIcons.xcassets; sourceTree = "<group>"; };
 		C00000000000000000000038 /* BrandIcons-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "BrandIcons-LICENSE.txt"; sourceTree = "<group>"; };
 		C00000000000000000000043 /* GrantKit-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "GrantKit-LICENSE.txt"; sourceTree = "<group>"; };
+		C00000000000000000000047 /* OnboardKit-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OnboardKit-LICENSE.txt"; sourceTree = "<group>"; };
 		C00000000000000000000045 /* GrantKit-NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "GrantKit-NOTICE.txt"; sourceTree = "<group>"; };
 		C0000000000000000000003F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
 		C00000000000000000000041 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -82,6 +85,7 @@
 			files = (
 				C00000000000000000000026 /* Sparkle in Frameworks */,
 				C0000000000000000000003B /* GrantKit in Frameworks */,
+				C00000000000000000000048 /* OnboardKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -118,6 +122,7 @@
 				C00000000000000000000036 /* BrandIcons.xcassets */,
 				C00000000000000000000038 /* BrandIcons-LICENSE.txt */,
 				C00000000000000000000043 /* GrantKit-LICENSE.txt */,
+				C00000000000000000000047 /* OnboardKit-LICENSE.txt */,
 				C00000000000000000000045 /* GrantKit-NOTICE.txt */,
 				C00000000000000000000032 /* Localizable.xcstrings */,
 				C00000000000000000000041 /* InfoPlist.xcstrings */,
@@ -161,6 +166,7 @@
 			packageProductDependencies = (
 				C00000000000000000000028 /* Sparkle */,
 				C0000000000000000000003D /* GrantKit */,
+				C0000000000000000000004A /* OnboardKit */,
 			);
 			productName = Cellar;
 			productReference = C00000000000000000000008 /* Cellar.app */;
@@ -227,6 +233,7 @@
 			packageReferences = (
 				C00000000000000000000027 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				C0000000000000000000003C /* XCRemoteSwiftPackageReference "GrantKit" */,
+				C00000000000000000000049 /* XCRemoteSwiftPackageReference "OnboardKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C00000000000000000000013 /* Products */;
@@ -248,6 +255,7 @@
 				C00000000000000000000035 /* BrandIcons.xcassets in Resources */,
 				C00000000000000000000037 /* BrandIcons-LICENSE.txt in Resources */,
 				C00000000000000000000042 /* GrantKit-LICENSE.txt in Resources */,
+				C00000000000000000000046 /* OnboardKit-LICENSE.txt in Resources */,
 				C00000000000000000000044 /* GrantKit-NOTICE.txt in Resources */,
 				C00000000000000000000033 /* Cellar.icon in Resources */,
 				C00000000000000000000031 /* Localizable.xcstrings in Resources */,
@@ -532,6 +540,14 @@
 				minimumVersion = 1.0.4;
 			};
 		};
+		C00000000000000000000049 /* XCRemoteSwiftPackageReference "OnboardKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/slippinstudio/OnboardKit.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.0.5;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -544,6 +560,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C0000000000000000000003C /* XCRemoteSwiftPackageReference "GrantKit" */;
 			productName = GrantKit;
+		};
+		C0000000000000000000004A /* OnboardKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C00000000000000000000049 /* XCRemoteSwiftPackageReference "OnboardKit" */;
+			productName = OnboardKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

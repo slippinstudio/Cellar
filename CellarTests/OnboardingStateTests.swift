@@ -19,16 +19,13 @@ final class OnboardingStateTests: XCTestCase {
         super.tearDown()
     }
 
-    func testStepNavigationCoversAllFourStepsInOrder() {
-        XCTAssertEqual(OnboardingStep.allCases, [.welcome, .coreTools, .environment, .complete])
-        XCTAssertNil(OnboardingStep.welcome.previous)
-        XCTAssertEqual(OnboardingStep.welcome.next, .coreTools)
-        XCTAssertEqual(OnboardingStep.coreTools.previous, .welcome)
-        XCTAssertEqual(OnboardingStep.coreTools.next, .environment)
-        XCTAssertEqual(OnboardingStep.environment.previous, .coreTools)
-        XCTAssertEqual(OnboardingStep.environment.next, .complete)
-        XCTAssertEqual(OnboardingStep.complete.previous, .environment)
-        XCTAssertNil(OnboardingStep.complete.next)
+    func testPreviouslyCompletedOnboardingStaysCompleted() {
+        defaults.set(true, forKey: "onboarding.completed")
+
+        let state = OnboardingState(defaults: defaults, isRunningTests: false)
+
+        XCTAssertTrue(state.isCompleted)
+        XCTAssertFalse(state.shouldPresentOnLaunch)
     }
 
     func testFreshStatePresentsOnLaunchOutsideTestsAndPersistsCompletion() {
@@ -89,21 +86,30 @@ final class OnboardingStateTests: XCTestCase {
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 560),
+            contentRect: NSRect(x: 0, y: 0, width: 1080, height: 720),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
         let original = MockDelegate()
         window.delegate = original
+        let originalStyleMask = window.styleMask
+        XCTAssertFalse(originalStyleMask.contains(.fullSizeContentView))
 
         var allowsClose = false
-        let coordinator = OnboardingWindowConfigurator.Coordinator { allowsClose }
+        window.hasShadow = true
+        window.isMovableByWindowBackground = false
+        let coordinator = OnboardingWindowConfigurator.Coordinator(
+            restoresMainWindowOnTeardown: true
+        ) { allowsClose }
         coordinator.configure(window: window)
 
         XCTAssertFalse(window.styleMask.contains(.resizable))
         XCTAssertFalse(window.styleMask.contains(.miniaturizable))
+        XCTAssertTrue(window.styleMask.contains(.fullSizeContentView))
         XCTAssertTrue(window.delegate === coordinator)
+        XCTAssertTrue(window.isMovableByWindowBackground)
+        XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, NSSize(width: 420, height: 520))
 
         XCTAssertFalse(coordinator.windowShouldClose(window))
 
@@ -111,8 +117,24 @@ final class OnboardingStateTests: XCTestCase {
         XCTAssertTrue(coordinator.windowShouldClose(window))
 
         XCTAssertTrue(coordinator.responds(to: #selector(NSWindowDelegate.windowDidExpose(_:))))
+        let backgroundColor = window.backgroundColor
+        coordinator.showsWindowChrome = false
+        XCTAssertFalse(window.isOpaque)
+        XCTAssertFalse(window.hasShadow)
+        XCTAssertEqual(window.backgroundColor, .clear)
+        XCTAssertEqual(window.standardWindowButton(.closeButton)?.isHidden, true)
+
+        coordinator.showsWindowChrome = true
+        XCTAssertTrue(window.isOpaque)
+        XCTAssertTrue(window.hasShadow)
+        XCTAssertEqual(window.backgroundColor, backgroundColor)
+        XCTAssertEqual(window.standardWindowButton(.closeButton)?.isHidden, false)
+
         coordinator.teardown()
         XCTAssertTrue(window.delegate === original)
+        XCTAssertEqual(window.styleMask, originalStyleMask)
+        XCTAssertFalse(window.isMovableByWindowBackground)
+        XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, NSSize(width: 1080, height: 720))
     }
 
     func testDeveloperIDInstallerSignatureChainIsAcceptedAndUntrustedRejected() async throws {

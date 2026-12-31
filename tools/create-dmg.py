@@ -75,7 +75,7 @@ def package(app, output=None, release=False):
     disabled = flag is False or flag == "NO"
     if (release and not enabled) or (not release and not disabled):
         raise ValueError("CellarUpdaterEnabled must be YES/true for releases and NO/false for test packages")
-    for resource_name in ("GrantKit-LICENSE.txt", "GrantKit-NOTICE.txt"):
+    for resource_name in ("GrantKit-LICENSE.txt", "GrantKit-NOTICE.txt", "OnboardKit-LICENSE.txt"):
         bundled = app / "Contents/Resources" / resource_name
         source = ROOT / "Resources" / resource_name
         if not bundled.is_file() or bundled.read_bytes() != source.read_bytes():

@@ -1,21 +1,6 @@
 import Combine
 import Foundation
 
-enum OnboardingStep: Int, CaseIterable, Equatable, Sendable {
-    case welcome
-    case coreTools
-    case environment
-    case complete
-
-    var next: Self? {
-        Self(rawValue: rawValue + 1)
-    }
-
-    var previous: Self? {
-        Self(rawValue: rawValue - 1)
-    }
-}
-
 @MainActor
 final class OnboardingState: ObservableObject {
     static let completedKey = "onboarding.completed"

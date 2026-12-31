@@ -7,6 +7,7 @@ export const presentationSources = [
   'CellarApp.swift',
   'Features/AppRootView.swift',
   'Features/AppCommands.swift',
+  'Features/Onboarding/OnboardingView.swift',
   'Features/AboutView.swift',
   'Features/ToolbarCategoryPicker.swift',
   'Features/AppLayout.swift',

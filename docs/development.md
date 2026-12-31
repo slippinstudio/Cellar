@@ -22,7 +22,7 @@
 - Bundle identifier：`com.dylanwang.Cellar`。
 - App Sandbox：关闭。
 
-App 使用固定的 Sparkle 2.10.0 与远端 `GrantKit`（`from: "1.0.4"`）Swift Package；`GrantKit` 为静态库，不产生额外 `.bundle`，由 `FullDiskAccessGuide` 封装 `CompanionPanelController` 并向 `PermissionRegistry.shared` 注册 Cellar 的 `ProtectedFileAccessVerification` 权威探针。仓库没有 Makefile、SwiftLint 或 SwiftFormat。Homebrew、Node.js 和 npm 是运行时读取或管理的用户工具，不是构建 Cellar 的依赖。
+App 使用固定的 Sparkle 2.10.0、OnboardKit 1.0.5 与远端 `GrantKit`（`from: "1.0.4"`）Swift Package。OnboardKit 与 GrantKit 皆静态链接，许可证原文随 App 打包，由 CI、发布流程及 DMG 脚本逐字节校验。`FullDiskAccessGuide` 封装 `CompanionPanelController` 并向 `PermissionRegistry.shared` 注册 Cellar 的 `ProtectedFileAccessVerification` 权威探针。仓库没有 Makefile、SwiftLint 或 SwiftFormat。Homebrew、Node.js 和 npm 是运行时读取或管理的用户工具，不是构建 Cellar 的依赖。
 
 Apple 平台构建和测试优先使用 XcodeBuildMCP。每个会话首次调用前先读取 session defaults，再设置工程、scheme、平台、架构和仓库内 DerivedData 路径。
 

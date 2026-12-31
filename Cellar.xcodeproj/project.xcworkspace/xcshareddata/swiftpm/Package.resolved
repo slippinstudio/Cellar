@@ -11,6 +11,15 @@
       }
     },
     {
+      "identity" : "onboardkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/slippinstudio/OnboardKit.git",
+      "state" : {
+        "revision" : "7bb98ea7a663dad808d2b7a4a79669a3e394b339",
+        "version" : "1.0.5"
+      }
+    },
+    {
       "identity" : "sparkle",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",
