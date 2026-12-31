@@ -4,6 +4,18 @@ All notable user-facing changes to Cellar are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0-beta.7] - 2026-12-31
+
+### Changed
+
+- Migrated Full Disk Access side-docked guidance to `GrantKit 1.0.4` and bundled its license and notice files.
+- Migrated first-run onboarding to `OnboardKit 1.0.5` (unified `420×520` full-size content view card, native `.tasks` rows, `isBusy` navigation and close locking, and bundled `OnboardKit-LICENSE.txt`).
+
+### Fixed
+
+- Fixed frameless onboarding intro chrome flash and restored window shadow invalidation on reveal.
+- Hardened the Full Disk Access probe, installer trust chain verification, cask cleanup boundaries, and privacy manifest declarations.
+
 ## [0.1.0-beta.6] - 2026-12-27
 
 ### Changed
